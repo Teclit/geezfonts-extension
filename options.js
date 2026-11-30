@@ -1,99 +1,487 @@
-'use strict';
-
-const api = globalThis.browser ?? globalThis.chrome;
-const ORIGINS = ['https://docs.google.com/*'];
+import {
+  api, GOOGLE_ORIGINS, cleanName, fontStack, sameName, plural,
+  loadSettings, saveMappings, saveEnabled, googleTabs, reloadGoogleTabs,
+} from './shared.js';
+import {
+  GOOGLE_GEEZ_FONTS, probeFont, looksGeez, detectKnownGeezFonts,
+  canListAllFonts, allFontsPermission, listAllFonts,
+} from './fonts.js';
+import { FontPicker } from './picker.js';
 
 const $ = (s) => document.querySelector(s);
 const rowsEl = $('#rows');
 const tpl = $('#row-tpl');
 const statusEl = $('#status');
 
-function setStatus(text, kind = '') {
+const DEFAULT_PREVIEW = 'ሰላም ለዓለም · Hello 123';
+const ui = { previewText: DEFAULT_PREVIEW, previewSize: 22 };
+
+// Installed fonts: the built-in Ge'ez list is checked right away (every browser);
+// the full list needs the Local Font Access API (Chromium) and a permission.
+const fonts = { known: [], all: null, loading: false, index: new Map() };
+
+// ---- status & toast ----------------------------------------------------------------
+let statusTimer;
+function setStatus(text, kind = '', sticky = false) {
+  clearTimeout(statusTimer);
   statusEl.textContent = text;
   statusEl.className = kind;
+  statusEl.style.opacity = '1';
+  if (!sticky && kind !== 'err') statusTimer = setTimeout(() => { statusEl.style.opacity = '0'; }, 6000);
 }
 
-// ---- host access (Firefox asks the user to grant it) ---------------------------
+let toastTimer;
+function showToast(text, undo) {
+  const toast = $('#toast');
+  $('#toast-text').textContent = text;
+  $('#toast-undo').onclick = () => { toast.hidden = true; undo(); };
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 7000);
+}
+
+// ---- font lists for the pickers --------------------------------------------------
+function rebuildIndex() {
+  const map = new Map();
+  for (const f of fonts.known) map.set(f.name.toLowerCase(), f);
+  for (const f of fonts.all ?? []) {
+    const k = f.name.toLowerCase();
+    const prev = map.get(k);
+    map.set(k, prev ? { ...f, geez: f.geez || prev.geez } : f);
+  }
+  fonts.index = map;
+}
+
+const localItems = () => [...fonts.index.values()];
+
+const isGeezFont = (name) => {
+  const f = fonts.index.get(cleanName(name).toLowerCase());
+  return f ? f.geez : looksGeez(name) || probeFont(name).geez;
+};
+
+function placeholderItems() {
+  return GOOGLE_GEEZ_FONTS.map((name) => ({
+    name,
+    geez: true,
+    installed: probeFont(name).installed, // preview only if it happens to be installed
+    note: 'Google font',
+  }));
+}
+
+function allFontsFooter() {
+  if (!canListAllFonts || fonts.all) return null;
+  return {
+    label: fonts.loading ? 'Loading your fonts…' : 'Show all fonts on this computer…',
+    run: () => loadAllFonts(),
+  };
+}
+
+const pickers = new Set();
+const refreshPickers = () => pickers.forEach((p) => p.refresh());
+
+// ---- mapping rows ----------------------------------------------------------------
+function readRow(row) {
+  return {
+    enabled: row.querySelector('.enabled').checked,
+    from: cleanName(row.querySelector('.from').value),
+    to: cleanName(row.querySelector('.to').value),
+  };
+}
+
+const readRows = () => [...rowsEl.children].map(readRow);
+
+function addRow(m = { from: '', to: '', enabled: true }, { focus = false, flash = false, before = null } = {}) {
+  const row = tpl.content.firstElementChild.cloneNode(true);
+  const enabled = row.querySelector('.enabled');
+  const from = row.querySelector('.from');
+  const to = row.querySelector('.to');
+
+  enabled.checked = m.enabled !== false;
+  from.value = m.from || '';
+  to.value = m.to || '';
+
+  const fromPicker = new FontPicker(from, {
+    items: placeholderItems,
+    emptyText: 'Type the exact name of a font from Google\'s Font menu.',
+  });
+  const toPicker = new FontPicker(to, {
+    items: localItems,
+    sample: () => 'ሰላም',
+    footer: allFontsFooter,
+    emptyText: canListAllFonts
+      ? 'No Ge\'ez fonts found yet.'
+      : 'Type your font\'s exact name, as your computer lists it.',
+  });
+  row.pickers = [fromPicker, toPicker];
+  row.pickers.forEach((p) => pickers.add(p));
+
+  from.addEventListener('input', updateAllRows);
+  to.addEventListener('input', () => updateAllRows());
+  from.addEventListener('change', scheduleSave);
+  to.addEventListener('change', scheduleSave);
+  enabled.addEventListener('change', () => { updateAllRows(); scheduleSave(); });
+  row.querySelector('.remove').addEventListener('click', () => removeRow(row));
+
+  rowsEl.insertBefore(row, before && before.isConnected ? before : null);
+  updateAllRows();
+  if (flash) {
+    row.classList.add('flash');
+    row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  if (focus) (m.from ? to : from).focus();
+  return row;
+}
+
+function removeRow(row) {
+  const data = readRow(row);
+  const next = row.nextElementSibling;
+  row.pickers.forEach((p) => pickers.delete(p));
+  row.remove();
+  updateAllRows();
+  scheduleSave();
+  if (data.from || data.to) {
+    showToast(`Removed ${data.from || '(no placeholder)'} → ${data.to || '(no font)'}`, () => {
+      addRow(data, { before: next, flash: true });
+      scheduleSave();
+    });
+  }
+}
+
+function updateRow(row, duplicate) {
+  const { enabled, from, to } = readRow(row);
+  row.classList.toggle('off', !enabled);
+
+  const sample = row.querySelector('.sample');
+  sample.textContent = to ? ui.previewText || DEFAULT_PREVIEW : '';
+  sample.style.fontFamily = fontStack(to);
+  sample.style.fontSize = `${ui.previewSize}px`;
+
+  let text = '';
+  let kind = '';
+  if (!from && !to) {
+    text = 'Choose a placeholder and a font';
+  } else if (!from) {
+    text = 'Choose the placeholder Google font'; kind = 'warn';
+  } else if (!to) {
+    text = 'Choose a font on this computer'; kind = 'warn';
+  } else if (sameName(from, to)) {
+    text = 'Placeholder and local font are the same'; kind = 'warn';
+  } else if (duplicate) {
+    text = 'Placeholder used twice. Only the first one applies'; kind = 'warn';
+  } else if (!probeFont(to).installed) {
+    text = '⚠ Not found on this computer. Check the spelling'; kind = 'warn';
+  } else {
+    text = isGeezFont(to) ? '✓ Installed · Ge\'ez' : '✓ Installed'; kind = 'ok';
+  }
+  if (!enabled && from && to) { text = `Off · ${text}`; kind = ''; }
+
+  const badge = row.querySelector('.badge');
+  badge.textContent = text;
+  badge.className = `badge ${kind}`;
+}
+
+function updateAllRows() {
+  const seen = new Set();
+  for (const row of rowsEl.children) {
+    const { enabled, from } = readRow(row);
+    const key = from.toLowerCase();
+    const dup = enabled && !!from && seen.has(key);
+    if (enabled && from) seen.add(key);
+    updateRow(row, dup);
+  }
+
+  const rows = readRows().filter((r) => r.from && r.to);
+  const on = rows.filter((r) => r.enabled).length;
+  const off = rows.length - on;
+  $('#count').textContent = rows.length
+    ? `${on} active${off ? ` · ${off} off` : ''}`
+    : '';
+  $('#empty').hidden = rowsEl.children.length > 0;
+  markChips();
+}
+
+// ---- saving (automatic) --------------------------------------------------------------
+let saveTimer = null;
+let lastSaved = '';
+let afterSave = null; // [text, kind]: a more helpful message to show once saved
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 250);
+}
+
+async function save() {
+  saveTimer = null;
+  const all = readRows();
+  const complete = all.filter((r) => r.from && r.to);
+  const json = JSON.stringify(complete);
+  if (json === lastSaved) return;
+  try {
+    await saveMappings(complete);
+    lastSaved = json;
+    const unfinished = all.filter((r) => !r.from !== !r.to).length;
+    if (afterSave) { setStatus(...afterSave, true); afterSave = null; } else if (unfinished) setStatus(`Saved. ${plural(unfinished, 'mapping')} not finished yet.`, 'warn');
+    else setStatus('All changes saved ✓ Open Google tabs update automatically.', 'ok');
+  } catch (err) {
+    setStatus(`Couldn't save: ${err.message}`, 'err');
+  }
+}
+
+// Don't lose a pending save when the tab is closed.
+window.addEventListener('pagehide', () => { if (saveTimer) { clearTimeout(saveTimer); save(); } });
+
+function renderRows(mappings) {
+  pickers.clear();
+  rowsEl.replaceChildren();
+  mappings.forEach((m) => addRow(m));
+  updateAllRows();
+}
+
+// ---- Ge'ez fonts found on this computer ------------------------------------------------
+function renderChips() {
+  const found = localItems().filter((f) => f.geez).sort((a, b) => a.name.localeCompare(b.name));
+  const hint = $('#found-hint');
+  if (found.length) {
+    hint.textContent = `Found ${plural(found.length, 'Ge\'ez font')}. Click one to use it in Google Docs, Sheets and Slides.`;
+  } else if (canListAllFonts && !fonts.all) {
+    hint.textContent = 'No well-known Ge\'ez fonts found. Click "Search all my fonts" to look through everything installed.';
+  } else {
+    hint.textContent = 'No Ge\'ez fonts found. Install one (for example Nyala, Abyssinica SIL or Power Geez), or type your font\'s name below.';
+  }
+  $('#found').replaceChildren(...found.map((f) => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.dataset.name = f.name;
+    b.title = `Use ${f.name}`;
+    const s = document.createElement('span');
+    s.className = 'chip-sample';
+    s.textContent = 'ሰላም ግዕዝ';
+    s.style.fontFamily = fontStack(f.name);
+    const n = document.createElement('span');
+    n.className = 'chip-name';
+    n.textContent = f.name;
+    b.append(s, n);
+    b.addEventListener('click', () => quickAdd(f.name));
+    return b;
+  }));
+  $('#scan-all').hidden = !canListAllFonts || !!fonts.all;
+  markChips();
+}
+
+function markChips() {
+  const used = new Set(readRows().map((r) => r.to.toLowerCase()));
+  for (const chip of $('#found').children) {
+    chip.classList.toggle('used', used.has(chip.dataset.name.toLowerCase()));
+  }
+}
+
+/** One click: map a free Ge'ez placeholder to this local font. */
+function quickAdd(name) {
+  const rows = readRows();
+  const existing = [...rowsEl.children].find((r) => sameName(readRow(r).to, name));
+  if (existing) {
+    existing.classList.remove('flash');
+    void existing.offsetWidth; // restart the animation
+    existing.classList.add('flash');
+    existing.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    setStatus(`${name} is already mapped.`, '');
+    return;
+  }
+
+  const usedFrom = new Set(rows.map((r) => r.from.toLowerCase()));
+  const placeholder = GOOGLE_GEEZ_FONTS.find((p) => !usedFrom.has(p.toLowerCase())) || '';
+
+  // Fill a row that has no local font yet, otherwise add a new one.
+  let row = [...rowsEl.children].find((r) => !readRow(r).to);
+  if (row) {
+    row.querySelector('.to').value = name;
+    if (!readRow(row).from) row.querySelector('.from').value = placeholder;
+    row.classList.remove('flash');
+    void row.offsetWidth;
+    row.classList.add('flash');
+    updateAllRows();
+  } else {
+    row = addRow({ from: placeholder, to: name, enabled: true }, { flash: true });
+  }
+  scheduleSave();
+
+  const from = readRow(row).from;
+  if (from) {
+    afterSave = [`Mapped ${from} → ${name}. In Google, add "${from}" via Font ▸ More fonts and use it on your text.`, 'ok'];
+  } else {
+    row.querySelector('.from').focus();
+    setStatus(`Now choose the Google placeholder font for ${name}.`, 'warn', true);
+  }
+}
+
+async function loadAllFonts({ quiet = false } = {}) {
+  if (fonts.loading || fonts.all || !canListAllFonts) return;
+  fonts.loading = true;
+  const btn = $('#scan-all');
+  btn.disabled = true;
+  btn.textContent = 'Searching…';
+  refreshPickers();
+  try {
+    fonts.all = await listAllFonts();
+    rebuildIndex();
+    const geez = fonts.all.filter((f) => f.geez).length;
+    if (!quiet) setStatus(`Found ${plural(fonts.all.length, 'font')}, ${geez} with Ge'ez letters.`, 'ok');
+  } catch (err) {
+    if (!quiet) {
+      setStatus(err.name === 'NotAllowedError' || err.name === 'SecurityError'
+        ? 'Font access was blocked. Allow "Fonts" for this extension in your browser\'s site settings, or type the font name.'
+        : `Couldn't list your fonts (${err.message}). You can still type the font name.`, 'err');
+    }
+  } finally {
+    fonts.loading = false;
+    btn.disabled = false;
+    btn.textContent = 'Search all my fonts';
+    renderChips();
+    refreshPickers();
+    updateAllRows();
+  }
+}
+
+// ---- on/off switch -----------------------------------------------------------------
+function showEnabled(on) {
+  $('#master').checked = on;
+  $('#master-label').textContent = on ? 'On' : 'Off';
+  $('#off-notice').hidden = on;
+  document.body.classList.toggle('disabled', !on);
+}
+
+$('#master').addEventListener('change', (e) => {
+  showEnabled(e.target.checked);
+  saveEnabled(e.target.checked);
+  setStatus(e.target.checked ? 'GeezFonts is on.' : 'GeezFonts is off.', e.target.checked ? 'ok' : '');
+});
+$('#turn-on').addEventListener('click', () => {
+  showEnabled(true);
+  saveEnabled(true);
+});
+
+// ---- host access (Firefox asks the user to grant it) ---------------------------------
 async function refreshAccess() {
   if (!api.permissions?.contains) return;
-  const granted = await api.permissions.contains({ origins: ORIGINS });
+  const granted = await api.permissions.contains({ origins: GOOGLE_ORIGINS });
   $('#access').hidden = granted;
 }
 
 $('#grant').addEventListener('click', () => {
   // Must be called directly from the click handler (user gesture).
-  api.permissions.request({ origins: ORIGINS }).then(refreshAccess);
+  api.permissions.request({ origins: GOOGLE_ORIGINS }).then(refreshAccess);
 });
 api.permissions?.onAdded?.addListener(refreshAccess);
 api.permissions?.onRemoved?.addListener(refreshAccess);
 
-// ---- mapping rows -----------------------------------------------------------------
-function addRow(m = { from: '', to: '', enabled: true }) {
-  const tr = tpl.content.firstElementChild.cloneNode(true);
-  const from = tr.querySelector('.from');
-  const to = tr.querySelector('.to');
-  const preview = tr.querySelector('.preview');
+// ---- preview controls --------------------------------------------------------------
+function saveUi() { api.storage.local.set({ ui }); }
 
-  tr.querySelector('.enabled').checked = m.enabled !== false;
-  from.value = m.from || '';
-  to.value = m.to || '';
-
-  const updatePreview = () => {
-    const name = to.value.trim().replace(/["\\]/g, '');
-    preview.style.fontFamily = name ? `"${name}", system-ui` : '';
-  };
-  to.addEventListener('input', updatePreview);
-  updatePreview();
-
-  tr.querySelector('.remove').addEventListener('click', () => tr.remove());
-  rowsEl.appendChild(tr);
-  return tr;
-}
-
-function readRows() {
-  return [...rowsEl.querySelectorAll('tr')].map((tr) => ({
-    enabled: tr.querySelector('.enabled').checked,
-    from: tr.querySelector('.from').value.trim(),
-    to: tr.querySelector('.to').value.trim(),
-  }));
-}
-
-async function save() {
-  const rows = readRows();
-  if (rows.some((r) => !r.from !== !r.to)) {
-    setStatus('Each mapping needs both a placeholder font and a local font.', 'err');
-    return;
-  }
-  const mappings = rows.filter((r) => r.from && r.to);
-  await api.storage.sync.set({ mappings });
-  setStatus(`Saved ${mappings.length} mapping(s). Reload your Google tab to apply everywhere.`, 'ok');
-}
-
-// ---- installed font list (Local Font Access API: Chromium browsers only) ------------
-async function listInstalledFonts() {
-  if (!('queryLocalFonts' in window)) {
-    setStatus("This browser can't list installed fonts. Type the font's family name instead.", 'err');
-    return;
-  }
-  try {
-    const fonts = await window.queryLocalFonts();
-    const families = [...new Set(fonts.map((f) => f.family))].sort((a, b) => a.localeCompare(b));
-    const dl = $('#local-fonts');
-    dl.replaceChildren(...families.map((f) => Object.assign(document.createElement('option'), { value: f })));
-    setStatus(`${families.length} installed font families loaded. Start typing in a "Font on this computer" box to pick one.`, 'ok');
-  } catch (err) {
-    setStatus(`Couldn't read installed fonts (${err.name}). Allow font access for this page, or type the name.`, 'err');
-  }
-}
-
-if (!('queryLocalFonts' in window)) $('#load-fonts').hidden = true;
-
-$('#add').addEventListener('click', () => addRow().querySelector('.from').focus());
-$('#save').addEventListener('click', save);
-$('#load-fonts').addEventListener('click', listInstalledFonts);
-
-api.storage.sync.get({ mappings: [] }).then(({ mappings }) => {
-  if (mappings.length) mappings.forEach(addRow);
-  else addRow();
+$('#preview-text').addEventListener('input', (e) => {
+  ui.previewText = e.target.value;
+  updateAllRows();
 });
-refreshAccess();
+$('#preview-text').addEventListener('change', saveUi);
+$('#preview-size').addEventListener('input', (e) => {
+  ui.previewSize = Number(e.target.value);
+  updateAllRows();
+});
+$('#preview-size').addEventListener('change', saveUi);
+
+// ---- tools: reload tabs, export, import ------------------------------------------------
+$('#reload-tabs').addEventListener('click', async () => {
+  if (saveTimer) { clearTimeout(saveTimer); await save(); }
+  const n = await reloadGoogleTabs();
+  setStatus(n ? `Reloaded ${plural(n, 'Google tab')}.` : 'No Google Docs, Sheets or Slides tabs are open.', n ? 'ok' : '');
+});
+
+$('#export').addEventListener('click', () => {
+  const data = { app: 'GeezFonts', version: 1, mappings: readRows().filter((r) => r.from && r.to) };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'geezfonts-mappings.json' });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus(`Exported ${plural(data.mappings.length, 'mapping')}.`, 'ok');
+});
+
+$('#import').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    const list = (Array.isArray(parsed) ? parsed : parsed?.mappings) ?? [];
+    const incoming = list
+      .filter((m) => m && typeof m.from === 'string' && typeof m.to === 'string')
+      .map((m) => ({ from: cleanName(m.from), to: cleanName(m.to), enabled: m.enabled !== false }))
+      .filter((m) => m.from && m.to);
+    if (!incoming.length) throw new Error('no mappings found in the file');
+
+    // Merge: an imported mapping replaces one with the same placeholder.
+    const current = readRows().filter((r) => r.from || r.to);
+    const merged = [...current];
+    for (const m of incoming) {
+      const i = merged.findIndex((r) => sameName(r.from, m.from));
+      if (i >= 0) merged[i] = m; else merged.push(m);
+    }
+    renderRows(merged);
+    await save();
+    setStatus(`Imported ${plural(incoming.length, 'mapping')}.`, 'ok');
+  } catch (err) {
+    setStatus(`Couldn't import that file: ${err.message}`, 'err');
+  }
+});
+
+// ---- buttons & keyboard --------------------------------------------------------------
+$('#add').addEventListener('click', () => addRow(undefined, { focus: true, flash: true }));
+$('#scan-all').addEventListener('click', () => loadAllFonts());
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { // habit: Ctrl+S saves now
+    e.preventDefault();
+    clearTimeout(saveTimer);
+    save().then(() => setStatus('All changes saved ✓', 'ok'));
+  }
+});
+
+// Changes made elsewhere (popup, keyboard shortcut, another computer via sync).
+api.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'sync') return;
+  if (changes.enabled) showEnabled(changes.enabled.newValue !== false);
+  if (changes.mappings) {
+    const json = JSON.stringify(changes.mappings.newValue ?? []);
+    if (json === lastSaved) return;
+    lastSaved = json;
+    const focused = rowsEl.contains(document.activeElement);
+    if (!focused) renderRows(changes.mappings.newValue ?? []);
+  }
+});
+
+// ---- start -----------------------------------------------------------------------
+(async () => {
+  const [{ mappings, enabled }, local] = await Promise.all([
+    loadSettings(),
+    api.storage.local.get({ ui }),
+  ]);
+  Object.assign(ui, local.ui);
+  $('#preview-text').value = ui.previewText;
+  $('#preview-size').value = String(ui.previewSize);
+
+  fonts.known = detectKnownGeezFonts();
+  rebuildIndex();
+
+  lastSaved = JSON.stringify(mappings);
+  showEnabled(enabled);
+  renderRows(mappings.length ? mappings : [{ from: '', to: '', enabled: true }]);
+  $('#guide').open = mappings.length === 0;
+  renderChips();
+  refreshAccess();
+
+  // Already allowed to read all fonts? Load them quietly in the background.
+  if (await allFontsPermission() === 'granted') loadAllFonts({ quiet: true });
+
+  const tabs = await googleTabs();
+  $('#reload-tabs').title = tabs.length
+    ? `Reload ${plural(tabs.length, 'open Google tab')}`
+    : 'No Google Docs, Sheets or Slides tabs are open';
+})();

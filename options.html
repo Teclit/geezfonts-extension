@@ -2,91 +2,116 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GeezFonts settings</title>
   <link rel="icon" href="icons/icon-32.png">
-  <style>
-    :root { --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --accent:#0f7b6c; --bg:#fff; --soft:#f6f8fa; --warn-bg:#fff8c5; --warn-line:#d4a72c; }
-    @media (prefers-color-scheme: dark) {
-      :root { --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --accent:#2fb39f; --bg:#0d1117; --soft:#151b23; --warn-bg:#272115; --warn-line:#9e6a03; }
-    }
-    * { box-sizing: border-box; }
-    body { margin:0; font:14px/1.5 system-ui, sans-serif; color:var(--fg); background:var(--bg); }
-    main { max-width:880px; margin:40px auto; padding:0 24px; }
-    header { display:flex; align-items:center; gap:12px; margin-bottom:4px; }
-    header img { width:36px; height:36px; }
-    h1 { font-size:22px; margin:0; }
-    p.lead { color:var(--muted); margin:0 0 24px; }
-    .notice { display:flex; align-items:center; gap:12px; background:var(--warn-bg); border:1px solid var(--warn-line); border-radius:8px; padding:12px 14px; margin:0 0 20px; }
-    .notice[hidden] { display:none; }
-    .notice p { margin:0; flex:1; }
-    ol.how { background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:14px 14px 14px 34px; margin:0 0 24px; }
-    ol.how li { margin:2px 0; }
-    table { width:100%; border-collapse:collapse; }
-    th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; padding:6px 8px; border-bottom:1px solid var(--line); }
-    td { padding:8px; border-bottom:1px solid var(--line); vertical-align:middle; }
-    td.arrow { color:var(--muted); width:20px; text-align:center; }
-    input[type=text] { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); font:inherit; }
-    input[type=text]:focus { outline:2px solid var(--accent); outline-offset:-1px; }
-    .preview { font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px; }
-    button { font:inherit; padding:7px 14px; border-radius:6px; border:1px solid var(--line); background:var(--soft); color:var(--fg); cursor:pointer; }
-    button:hover { border-color:var(--accent); }
-    button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-    button.remove { padding:4px 10px; }
-    .bar { display:flex; gap:8px; margin:16px 0; flex-wrap:wrap; }
-    #status { min-height:1.5em; color:var(--muted); }
-    #status.ok { color:#1a7f37; } #status.err { color:#d1242f; }
-    footer { margin-top:32px; color:var(--muted); font-size:12px; }
-  </style>
+  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="options.css">
 </head>
 <body>
 <main>
-  <header>
-    <img src="icons/icon-128.png" alt="">
-    <h1>GeezFonts</h1>
+  <header class="top">
+    <img src="icons/icon-128.png" alt="" width="44" height="44">
+    <div class="title">
+      <h1>GeezFonts</h1>
+      <p class="muted">Use the fonts on your computer in Google Docs, Sheets and Slides</p>
+    </div>
+    <label class="switch big" title="Turn GeezFonts on or off (shortcut: Alt+Shift+G)">
+      <span id="master-label">On</span>
+      <input type="checkbox" id="master" checked>
+      <span class="track"></span>
+    </label>
   </header>
-  <p class="lead">Use fonts installed on your computer in Google Docs, Sheets and Slides. Pick a Google font as a placeholder, and on this computer it is drawn with your installed font instead.</p>
 
-  <div id="access" class="notice" hidden>
+  <div id="access" class="notice warn" hidden>
     <p><b>GeezFonts needs access to docs.google.com</b> to change how fonts are drawn there.</p>
     <button id="grant" class="primary">Allow access</button>
   </div>
 
-  <ol class="how">
-    <li>In Google Sheets or Docs, go to <b>Font ▸ More fonts</b> and add a Google font you never use otherwise (the <i>placeholder</i>).</li>
-    <li>Below, map that placeholder to the font installed on your computer, then click <b>Save</b>.</li>
-    <li>Reload your Google tab and apply the placeholder font to your text.</li>
-  </ol>
-
-  <table>
-    <thead>
-      <tr><th>On</th><th>Placeholder font in Google</th><th></th><th>Font on this computer</th><th>Preview</th><th></th></tr>
-    </thead>
-    <tbody id="rows"></tbody>
-  </table>
-
-  <div class="bar">
-    <button id="add">+ Add mapping</button>
-    <button id="load-fonts" title="Chrome, Edge, Brave and Opera only (Local Font Access API)">List my installed fonts</button>
-    <span style="flex:1"></span>
-    <button id="save" class="primary">Save</button>
+  <div id="off-notice" class="notice" hidden>
+    <p><b>GeezFonts is turned off.</b> Google shows the placeholder fonts until you turn it back on.</p>
+    <button id="turn-on" class="primary">Turn on</button>
   </div>
-  <div id="status"></div>
 
-  <footer>Only you see the local font. Collaborators, downloads and printing use the placeholder font.</footer>
+  <details id="guide" class="card guide">
+    <summary><b>How it works</b> <span class="muted">3 quick steps</span></summary>
+    <ol>
+      <li>In Google Docs, Sheets or Slides, open <b>Font ▸ More fonts</b> and add a Google font to use as a
+        <i>placeholder</i>, for example <b>Noto Sans Ethiopic</b>.</li>
+      <li>Below, match that placeholder with a font on your computer. Changes save automatically.</li>
+      <li>In Google, set your text to the placeholder font. On this computer it now shows in your own font.</li>
+    </ol>
+    <p class="muted small">Only you see your local font. Collaborators, downloads and printing use the placeholder.
+      Ge'ez placeholders are best, because everyone else still sees readable Ge'ez text.</p>
+  </details>
 
-  <datalist id="local-fonts"></datalist>
+  <section class="card" id="found-card">
+    <div class="card-head">
+      <h2>Ge'ez fonts on this computer</h2>
+      <button id="scan-all" class="ghost" hidden title="Your browser asks for permission first">Search all my fonts</button>
+    </div>
+    <p class="muted small" id="found-hint">Looking for fonts…</p>
+    <div id="found" class="chips"></div>
+  </section>
 
-  <template id="row-tpl">
-    <tr>
-      <td><input type="checkbox" class="enabled" checked></td>
-      <td><input type="text" class="from" placeholder="e.g. Noto Sans Ethiopic" spellcheck="false"></td>
-      <td class="arrow">→</td>
-      <td><input type="text" class="to" list="local-fonts" placeholder="e.g. Your installed font" spellcheck="false"></td>
-      <td><div class="preview">Aa ሰላም 123</div></td>
-      <td><button class="remove" title="Remove">✕</button></td>
-    </tr>
-  </template>
+  <section class="card">
+    <div class="card-head">
+      <h2>Font mappings</h2>
+      <span id="count" class="muted small"></span>
+    </div>
+
+    <div class="preview-bar">
+      <label for="preview-text" class="muted small">Preview text</label>
+      <input id="preview-text" type="text" spellcheck="false">
+      <label for="preview-size" class="muted small">Size</label>
+      <input id="preview-size" type="range" min="12" max="48" step="1">
+    </div>
+
+    <div class="col-labels" aria-hidden="true">
+      <span></span><span>Placeholder font in Google</span><span></span><span>Font on this computer</span><span></span>
+    </div>
+    <div id="rows"></div>
+    <p id="empty" class="muted empty" hidden>No mappings yet. Click a Ge'ez font above, or add one yourself.</p>
+    <button id="add" class="add">+ Add mapping</button>
+  </section>
+
+  <section class="tools">
+    <button id="reload-tabs" title="Reload open Google Docs, Sheets and Slides tabs">⟳ Reload Google tabs</button>
+    <button id="export" class="ghost">Export</button>
+    <label class="btn ghost">Import<input type="file" id="import" accept=".json,application/json" hidden></label>
+    <span class="spacer"></span>
+    <span id="status" role="status" aria-live="polite"></span>
+  </section>
+
+  <footer class="muted small">
+    Tip: press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> to turn GeezFonts on or off.
+    Mappings sync to other computers signed in to the same browser profile.
+    GeezFonts collects no data and makes no network requests.
+  </footer>
 </main>
-<script src="options.js"></script>
+
+<div id="toast" class="toast" role="status" hidden>
+  <span id="toast-text"></span>
+  <button id="toast-undo" class="ghost">Undo</button>
+</div>
+
+<template id="row-tpl">
+  <div class="row">
+    <label class="switch" title="Use this mapping">
+      <input type="checkbox" class="enabled" checked aria-label="Use this mapping">
+      <span class="track"></span>
+    </label>
+    <input type="text" class="from" placeholder="e.g. Noto Sans Ethiopic" spellcheck="false" aria-label="Placeholder font in Google">
+    <span class="arrow" aria-hidden="true">→</span>
+    <input type="text" class="to" placeholder="Search your fonts…" spellcheck="false" aria-label="Font on this computer">
+    <button class="remove icon" title="Remove mapping" aria-label="Remove mapping">✕</button>
+    <div class="row-foot">
+      <div class="sample"></div>
+      <span class="badge"></span>
+    </div>
+  </div>
+</template>
+
+<script type="module" src="options.js"></script>
 </body>
 </html>

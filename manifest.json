@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GeezFonts",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Use fonts installed on your computer, like Ge'ez fonts, in Google Docs, Sheets and Slides.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -16,7 +16,8 @@
     "scripts": ["background.js"]
   },
   "action": {
-    "default_title": "GeezFonts settings",
+    "default_title": "GeezFonts",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
@@ -25,6 +26,12 @@
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
+  },
+  "commands": {
+    "toggle-geezfonts": {
+      "suggested_key": { "default": "Alt+Shift+G" },
+      "description": "Turn GeezFonts on or off"
+    }
   },
   "content_scripts": [
     {

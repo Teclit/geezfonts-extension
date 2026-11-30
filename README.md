@@ -31,29 +31,41 @@ Google's editors only offer fonts from Google Fonts. GeezFonts works around this
 
 ## 2. Set up a font mapping
 
-### Step A: add a placeholder font in Google
+### The quick way
 
-1. Open any Google Doc, Sheet or Slides file.
-2. Open the **Font** menu and choose **More fonts**.
-3. Search for a Google font you don't use for anything else, for example **Noto Sans Ethiopic**, **Abyssinica SIL** or any other font. Add it to your font list.
+1. Open the GeezFonts settings (toolbar icon ▸ **Settings**).
+2. Under **Ge'ez fonts on this computer**, click one of the fonts it found. GeezFonts maps it to a free Ge'ez Google font (for example **Noto Sans Ethiopic**) right away.
+3. In Google Docs, Sheets or Slides, open **Font ▸ More fonts**, add that placeholder font, and set your text to it. It now shows in your own font.
 
-Ethiopic fonts make good placeholders because collaborators still see readable Ge'ez text.
+GeezFonts checks for well-known Ge'ez fonts (Nyala, Ebrima, Abyssinica SIL, Power Geez, Visual Geez, GF Zemen, and others) in every browser, Firefox included. In Chrome, Edge, Brave and Opera you can also click **Search all my fonts** to scan every installed font. Your browser asks for permission first.
 
-### Step B: map it to your installed font
+### Doing it by hand
 
-1. Click the GeezFonts toolbar icon to open the settings page.
-2. In **Placeholder font in Google**, type the exact name of the Google font from Step A (for example `Noto Sans Ethiopic`).
-3. In **Font on this computer**, type the *family name* of your installed font, exactly as your system lists it.
-    - In Chrome, Edge, Brave or Opera you can click **List my installed fonts** and then pick from the suggestions as you type. Your browser asks for permission to read your fonts first.
-    - The **Preview** column shows `Aa ሰላም 123` in that font. If the preview looks like a default font, the name is wrong or the font isn't installed.
-4. Click **Save**.
-5. **Reload** your Google tab.
+1. Click **+ Add mapping**.
+2. **Placeholder font in Google**: pick or type the Google font you added via *Font ▸ More fonts*. Ge'ez Google fonts are listed first.
+3. **Font on this computer**: start typing to search. **Ge'ez fonts are always listed first**, each one previewed in its own font. Searching for `geez`, `ethiopic` or `amharic` shows every Ge'ez font.
+4. Check the badge under the row:
+    - `✓ Installed · Ge'ez`: ready to use.
+    - `⚠ Not found on this computer`: the name is misspelled or the font isn't installed.
+    - `Placeholder used twice`: only the first mapping with that placeholder applies.
 
-You can add several mappings with **+ Add mapping**, turn one off with its **On** checkbox, or delete it with **✕**.
+**Changes save automatically.** Open Google tabs update right away. If some text doesn't change, click **⟳ Reload Google tabs**.
 
-### Step C: use it
+### Everyday use: the toolbar popup
 
-Select your text in Google Docs/Sheets/Slides and set the font to the placeholder. It now displays in your local font.
+Click the GeezFonts icon to:
+
+- turn GeezFonts **on or off** with one switch (the icon shows `OFF` while it's off),
+- turn individual mappings on or off,
+- reload your open Google tabs, or open the settings.
+
+Keyboard shortcut: **Alt+Shift+G** turns GeezFonts on or off. You can change it at `chrome://extensions/shortcuts`.
+
+### More features on the settings page
+
+- **Preview text and size**: type your own text (for example a line from your document) to compare fonts.
+- **Undo**: removing a mapping can be undone from the message at the bottom.
+- **Export / Import**: save your mappings to a `.json` file and load them on another browser or computer.
 
 ---
 
@@ -72,10 +84,11 @@ With this setup, any text set in *Noto Sans Ethiopic* is drawn with **Nyala** on
 
 | Problem | What to try |
 | --- | --- |
-| Nothing changes | Reload the Google tab after saving. Check the mapping's **On** box is ticked. |
-| Text shows the placeholder font instead of mine | The local font name is wrong or the font isn't installed. Check the **Preview** column, and use **List my installed fonts** to get the exact family name. |
+| Nothing changes | Check GeezFonts is **On** (toolbar popup) and the mapping's switch is on. Click **⟳ Reload Google tabs**. |
+| Text shows the placeholder font instead of mine | Look at the row's badge. `Not found on this computer` means the name is wrong or the font isn't installed. Pick the font from the search list to get the exact name. |
 | Works in Chrome but not Firefox | Open the settings page and click **Allow access** for docs.google.com. |
-| "List my installed fonts" is missing | That button only exists in Chromium browsers. In Firefox, type the family name by hand. |
+| "Search all my fonts" is missing | That button only exists in Chromium browsers. Firefox still finds well-known Ge'ez fonts. For other fonts, type the family name by hand. |
+| My Ge'ez font isn't in the "found" list | Click **Search all my fonts** (Chromium), or type its name in **Font on this computer**. The badge tells you if it's installed. |
 | Some text still looks wrong | Make sure the text really uses the placeholder font (check the Font menu), not a similar one. |
 
 - Font names are not case-sensitive, but the spelling must match.
@@ -91,15 +104,19 @@ Google Docs and Sheets draw most text on a `<canvas>`. Before drawing, they set 
 | File | Role |
 | --- | --- |
 | `manifest.json` | Manifest V3. Runs the content scripts on `https://docs.google.com/*`, in all frames, at `document_start`. |
-| `inject.js` | Runs in the page's **MAIN** world before Google's scripts. Wraps the `font` setter on `CanvasRenderingContext2D` and `OffscreenCanvasRenderingContext2D`, swapping the placeholder family for `"Local Font", "Placeholder"`. The getter still returns the original value, so Google's own font caching keeps working. It also adds a stylesheet that overrides DOM text (cell editor, formula bar, menus) whose inline style uses the placeholder. |
-| `bridge.js` | Runs in the **isolated** world. Reads `mappings` from `storage.sync` and passes them to `inject.js` with a `geezfonts:update` DOM event and a `data-geezfonts-map` attribute on `<html>`. Sends updates live when settings change. |
-| `options.html` / `options.js` | Settings page: edit mappings, preview fonts, list installed fonts (Local Font Access API), and request host access in Firefox. |
-| `background.js` | Opens the settings page when you click the toolbar icon and on first install. |
+| `inject.js` | Runs in the page's **MAIN** world before Google's scripts. Wraps the `font` setter (all placeholders are matched in a single regex pass, and results are cached per font string) on `CanvasRenderingContext2D` and `OffscreenCanvasRenderingContext2D`, swapping the placeholder family for `"Local Font", "Placeholder"`. The getter still returns the original value, so Google's own font caching keeps working. It also adds a stylesheet that overrides DOM text (cell editor, formula bar, menus) whose inline style uses the placeholder. |
+| `bridge.js` | Runs in the **isolated** world. Reads `mappings` and the global `enabled` switch from `storage.sync` and passes them to `inject.js` with a `geezfonts:update` DOM event and a `data-geezfonts-map` attribute on `<html>`. Sends updates live when settings change. |
+| `options.html` / `options.js` / `options.css` | Settings page: autosaving mappings, status badges, preview, quick-add for detected Ge'ez fonts, import/export, and host access in Firefox. |
+| `popup.html` / `popup.js` | Toolbar popup: master switch, per-mapping switches, reload Google tabs. |
+| `picker.js` | Searchable, keyboard-accessible font picker that lists Ge'ez fonts first. |
+| `fonts.js` | Font detection: probes well-known Ge'ez fonts with canvas text measurement (all browsers), lists every font with the Local Font Access API (Chromium), and checks whether a font contains Ethiopic letters. |
+| `shared.js` / `ui.css` | Helpers and styles shared by the settings page and the popup. |
+| `background.js` | Shows the `OFF` badge, handles the Alt+Shift+G shortcut, and opens the settings on first install. |
 
 Stored data format (`storage.sync`):
 
 ```json
-{ "mappings": [ { "enabled": true, "from": "Noto Sans Ethiopic", "to": "Nyala" } ] }
+{ "enabled": true, "mappings": [ { "enabled": true, "from": "Noto Sans Ethiopic", "to": "Nyala" } ] }
 ```
 
 ### Privacy
