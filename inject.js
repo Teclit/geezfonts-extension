@@ -38,12 +38,18 @@
   const quote = (s) => `"${s}"`;
 
   // ---- font string rewriting ------------------------------------------------
+  // Google Docs loads its Google fonts under its own names with a "docs-"
+  // prefix ("docs-Abel" for Abel), and draws with those names. Sheets and
+  // Slides may use the plain name. Both forms are matched.
+  const DOCS_PREFIX = /^docs-/i;
+
   // Single pass over the font string, whatever the number of mappings.
-  // The original family is kept as a fallback in case the local font is missing.
+  // The original family (as Google wrote it) is kept as a fallback in case the
+  // local font is missing.
   function rewrite(font) {
     return font.replace(re, (m, pre, _q, fam) => {
-      const r = byName.get(fam.toLowerCase());
-      return r ? `${pre}${quote(r.to)}, ${quote(r.from)}` : m;
+      const r = byName.get(fam.toLowerCase().replace(DOCS_PREFIX, ''));
+      return r ? `${pre}${quote(r.to)}, ${quote(fam)}` : m;
     });
   }
 
@@ -159,12 +165,13 @@
 
     // Longest names first, so "Geez Unicode Bold" wins over a shorter overlapping name.
     const names = [...next.values()].map((r) => r.from).sort((a, b) => b.length - a.length);
-    // family name as a whole token, optionally quoted, followed by "," or end
+    // family name as a whole token, optionally quoted and "docs-" prefixed,
+    // followed by "," or end
     re = names.length
-      ? new RegExp(`(^|[\\s,])(["']?)(${names.map(escapeRe).join('|')})\\2(?=\\s*(?:,|$))`, 'gi')
+      ? new RegExp(`(^|[\\s,])(["']?)((?:docs-)?(?:${names.map(escapeRe).join('|')}))\\2(?=\\s*(?:,|$))`, 'gi')
       : null;
     css = [...next.values()]
-      .map((r) => `[style*="${r.from}" i]{font-family:${quote(r.to)},${quote(r.from)} !important;}`)
+      .map((r) => `[style*="${r.from}" i]{font-family:${quote(r.to)},${quote(`docs-${r.from}`)},${quote(r.from)} !important;}`)
       .join('\n');
     caches.forEach((c) => c.clear());
 
