@@ -66,7 +66,82 @@ export function inspectFont(buffer, fileName = '') {
   const head = tables.get('head');
   if (head.length < 54 || v.getUint32(head.offset + 12) !== 0x5F0F3CF5) throw damaged();
 
-  return { format, family: displayName(v, tables.get('name')) };
+  const family = displayName(v, tables.get('name'));
+  if (countGeez(v, tables.get('cmap')) < MIN_GEEZ_LETTERS) {
+    throw new FontFileError(`${family ? `${label} (${family})` : label} doesn't contain Ge'ez letters, `
+      + 'so it can\'t show Ge\'ez text. Choose a Ge\'ez (Ethiopic) font.');
+  }
+  return { format, family };
+}
+
+// ---- Ge'ez coverage -------------------------------------------------------------
+/** Ethiopic, Ethiopic Supplement, Ethiopic Extended, -A and -B. */
+const GEEZ_RANGES = [[0x1200, 0x139F], [0x2D80, 0x2DDF], [0xAB00, 0xAB2F], [0x1E7E0, 0x1E7FF]];
+const MIN_GEEZ_LETTERS = 20; // a real Ge'ez font has hundreds; a stray symbol or two doesn't count
+
+/** How many Ge'ez characters the font's Unicode character map covers. */
+function countGeez(v, { offset, length }) {
+  const end = offset + length;
+  if (length < 4) return 0;
+  let best = null; // prefer format 12 (full Unicode) over format 4 (BMP)
+  for (let i = 0, n = v.getUint16(offset + 2); i < n; i++) {
+    const rec = offset + 4 + i * 8;
+    if (rec + 8 > end) break;
+    const platform = v.getUint16(rec);
+    const encoding = v.getUint16(rec + 2);
+    const sub = offset + v.getUint32(rec + 4);
+    if (sub + 4 > end) continue;
+    const unicode = platform === 0 || (platform === 3 && (encoding === 1 || encoding === 10));
+    const format = v.getUint16(sub);
+    if (!unicode || (format !== 4 && format !== 12)) continue;
+    if (!best || (format === 12 && best.format !== 12)) best = { format, sub };
+  }
+  if (!best) return 0;
+  return best.format === 12 ? countFormat12(v, best.sub, end) : countFormat4(v, best.sub, end);
+}
+
+/** Visit every Ge'ez code point between first and last. */
+function eachGeez(first, last, visit) {
+  for (const [lo, hi] of GEEZ_RANGES) {
+    for (let cp = Math.max(lo, first); cp <= Math.min(hi, last); cp++) visit(cp);
+  }
+}
+
+function countFormat12(v, sub, end) {
+  let count = 0;
+  for (let g = 0, n = v.getUint32(sub + 12); g < n; g++) {
+    const r = sub + 16 + g * 12;
+    if (r + 12 > end) break;
+    const first = v.getUint32(r);
+    const startGlyph = v.getUint32(r + 8);
+    eachGeez(first, v.getUint32(r + 4), (cp) => { if (startGlyph + cp - first) count++; });
+  }
+  return count;
+}
+
+function countFormat4(v, sub, end) {
+  const segX2 = v.getUint16(sub + 6);
+  const ends = sub + 14;
+  const starts = ends + segX2 + 2;
+  const deltas = starts + segX2;
+  const rangeOffsets = deltas + segX2;
+  if (rangeOffsets + segX2 > end) return 0;
+  let count = 0;
+  for (let i = 0; i < segX2 / 2; i++) {
+    const first = v.getUint16(starts + i * 2);
+    const delta = v.getUint16(deltas + i * 2);
+    const ro = v.getUint16(rangeOffsets + i * 2);
+    eachGeez(first, v.getUint16(ends + i * 2), (cp) => {
+      let glyph = 0;
+      if (!ro) glyph = (cp + delta) & 0xffff;
+      else {
+        const at = rangeOffsets + i * 2 + ro + (cp - first) * 2;
+        if (at + 2 <= end) glyph = v.getUint16(at) && (v.getUint16(at) + delta) & 0xffff;
+      }
+      if (glyph) count++;
+    });
+  }
+  return count;
 }
 
 /** A name for this one font file: its family, plus its style unless that's

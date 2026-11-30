@@ -2,6 +2,9 @@
 export const api = globalThis.browser ?? globalThis.chrome;
 
 export const GOOGLE_ORIGINS = ['https://docs.google.com/*'];
+/** Everything GeezFonts needs access to: Google's editors, and fonts.google.com
+ *  for the list of Google Fonts (Firefox asks the user to allow it). */
+export const ACCESS_ORIGINS = [...GOOGLE_ORIGINS, 'https://fonts.google.com/*'];
 
 /** Clean a font family name the same way inject.js does. */
 export const cleanName = (s) => String(s ?? '').trim().replace(/["\\]/g, '').replace(/\s+/g, ' ');

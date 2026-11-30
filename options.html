@@ -24,7 +24,8 @@
   </header>
 
   <div id="access" class="notice warn" hidden>
-    <p><b>GeezFonts needs access to docs.google.com</b> to change how fonts are drawn there.</p>
+    <p><b>GeezFonts needs access to docs.google.com</b> to change how fonts are drawn there,
+      and to fonts.google.com for the list of Google fonts.</p>
     <button id="grant" class="primary">Allow access</button>
   </div>
 
@@ -62,7 +63,18 @@
       <input type="file" id="upload-input" accept=".ttf,.otf" multiple hidden>
     </div>
     <p class="muted small">Use a <b>.ttf</b> or <b>.otf</b> file without installing it on your computer.
-      GeezFonts keeps it in this browser, so it's still there after a restart. You can also drop font files here.</p>
+      GeezFonts keeps it in this browser, so it's still there after a restart, and maps it to a Ge'ez Google font
+      right away. Upload as many as you like; you can also drop several files here at once.</p>
+    <form id="name-ask" class="name-ask" hidden>
+      <p id="name-ask-text"></p>
+      <div class="name-ask-row">
+        <span id="name-ask-sample" class="name-ask-sample" aria-hidden="true">ሰላም Abc</span>
+        <input type="text" id="name-ask-input" spellcheck="false" aria-label="New font name">
+        <button type="submit" class="primary">Save</button>
+        <button type="button" id="name-ask-skip" class="ghost">Skip this font</button>
+      </div>
+      <p id="name-ask-err" class="name-ask-err" role="alert"></p>
+    </form>
     <p id="upload-msg" class="upload-msg" role="status" aria-live="polite" hidden></p>
     <ul id="uploads" class="uploads"></ul>
   </section>
@@ -71,6 +83,10 @@
     <div class="card-head">
       <h2>Font mappings</h2>
       <span id="count" class="muted small"></span>
+    </div>
+    <div class="gf-line">
+      <span id="gf-status" class="muted small" role="status"></span>
+      <button id="gf-refresh" class="ghost small" title="Download the latest list from Google Fonts">Refresh list</button>
     </div>
 
     <div class="preview-bar">
@@ -99,7 +115,7 @@
   <footer class="muted small">
     Tip: press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> to turn GeezFonts on or off.
     Mappings sync to other computers signed in to the same browser profile; uploaded fonts stay in this browser.
-    GeezFonts collects no data and makes no network requests.
+    GeezFonts collects no data. Its only network requests download the list of Google fonts (weekly) and their previews.
   </footer>
 </main>
 

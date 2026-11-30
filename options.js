@@ -1,15 +1,19 @@
 import {
-  api, GOOGLE_ORIGINS, cleanName, fontStack, sameName, plural,
+  api, ACCESS_ORIGINS, cleanName, fontStack, sameName, plural,
   loadSettings, saveMappings, saveEnabled, googleTabs, reloadGoogleTabs,
 } from './shared.js';
 import {
-  GOOGLE_GEEZ_FONTS, probeFont, looksGeez, detectKnownGeezFonts,
+  probeFont, looksGeez, detectKnownGeezFonts,
   canListAllFonts, allFontsPermission, listAllFonts, forgetProbes,
 } from './fonts.js';
 import { FontPicker } from './picker.js';
 import {
-  FontFileError, listUploads, addUpload, renameUpload, deleteUpload, restoreUpload, registerUploads,
+  FontFileError, listUploads, prepareUpload, saveUpload, nameTaken, checkName,
+  renameUpload, deleteUpload, restoreUpload, registerUploads, makeFontFace,
 } from './uploads.js';
+import {
+  cachedGoogleFonts, getGoogleFonts, automaticPlaceholders, loadGooglePreviews, previewFamily,
+} from './googlefonts.js';
 
 const $ = (s) => document.querySelector(s);
 const rowsEl = $('#rows');
@@ -23,6 +27,9 @@ const ui = { previewText: DEFAULT_PREVIEW, previewSize: 22 };
 // the full list needs the Local Font Access API (Chromium) and a permission.
 // Uploaded fonts (.ttf/.otf saved by GeezFonts) are listed too.
 const fonts = { known: [], all: null, uploads: [], loading: false, index: new Map() };
+
+// Placeholders: every Google font, downloaded from Google and cached (googlefonts.js).
+const google = { families: [], byName: new Map(), fetched: 0, error: null, loading: false, previews: new Set() };
 
 // ---- status & toast ----------------------------------------------------------------
 let statusTimer;
@@ -47,11 +54,12 @@ function showToast(text, undo) {
 // ---- font lists for the pickers --------------------------------------------------
 function rebuildIndex() {
   const map = new Map();
-  for (const f of fonts.known) map.set(f.name.toLowerCase(), f);
+  const note = 'On this computer';
+  for (const f of fonts.known) map.set(f.name.toLowerCase(), { ...f, note });
   for (const f of fonts.all ?? []) {
     const k = f.name.toLowerCase();
     const prev = map.get(k);
-    map.set(k, prev ? { ...f, geez: f.geez || prev.geez } : f);
+    map.set(k, { ...f, note, geez: f.geez || !!prev?.geez });
   }
   // An uploaded font wins over an installed font with the same name, as it does in Google.
   for (const u of fonts.uploads) {
@@ -73,12 +81,24 @@ const isGeezFont = (name) => {
 };
 
 function placeholderItems() {
-  return GOOGLE_GEEZ_FONTS.map((name) => ({
-    name,
-    geez: true,
-    installed: probeFont(name).installed, // preview only if it happens to be installed
+  return google.families.map((f) => ({
+    name: f.name,
+    geez: f.geez,
+    installed: false,
+    font: google.previews.has(f.name) ? previewFamily(f.name) : undefined,
     note: 'Google font',
   }));
+}
+
+const isGoogleFont = (name) => google.byName.has(cleanName(name).toLowerCase());
+
+/** A warning when `from` can't work as a placeholder, else ''. */
+function placeholderProblem(from) {
+  if (!google.families.length || isGoogleFont(from)) return ''; // list unknown: trust the user
+  if (uploadNamed(from) || fonts.index.has(from.toLowerCase())) {
+    return `${from} is your own font. Put it on the right, and pick a Google font here`;
+  }
+  return 'Not a Google font. Pick one from the list';
 }
 
 function allFontsFooter() {
@@ -115,10 +135,16 @@ function addRow(m = { from: '', to: '', enabled: true }, { focus = false, flash 
 
   const fromPicker = new FontPicker(from, {
     items: placeholderItems,
-    emptyText: 'Type the exact name of a font from Google\'s Font menu.',
+    searchLabel: 'Search Google fonts…',
+    get emptyText() {
+      return google.loading
+        ? 'Loading Google\'s font list…'
+        : 'Couldn\'t load Google\'s font list. Type the exact name of a font from Google\'s Font menu.';
+    },
   });
   const toPicker = new FontPicker(to, {
     items: localItems,
+    searchLabel: 'Search your fonts…',
     sample: () => 'ሰላም',
     footer: allFontsFooter,
     emptyText: canListAllFonts
@@ -175,6 +201,8 @@ function updateRow(row, duplicate) {
     text = 'Choose a placeholder and a font';
   } else if (!from) {
     text = 'Choose the placeholder Google font'; kind = 'warn';
+  } else if (placeholderProblem(from)) {
+    text = `⚠ ${placeholderProblem(from)}`; kind = 'warn';
   } else if (!to) {
     text = 'Choose a font on this computer'; kind = 'warn';
   } else if (sameName(from, to)) {
@@ -290,8 +318,11 @@ function markChips() {
   }
 }
 
-/** One click: map a free Ge'ez placeholder to this local font. */
-function quickAdd(name) {
+/**
+ * One click: map a free Ge'ez Google placeholder to this font.
+ * Returns the placeholder used ('' if none was free). `quiet`: no status/focus.
+ */
+function quickAdd(name, { quiet = false } = {}) {
   const rows = readRows();
   const existing = [...rowsEl.children].find((r) => sameName(readRow(r).to, name));
   if (existing) {
@@ -299,12 +330,13 @@ function quickAdd(name) {
     void existing.offsetWidth; // restart the animation
     existing.classList.add('flash');
     existing.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    setStatus(`${name} is already mapped.`, '');
-    return;
+    if (!quiet) setStatus(`${name} is already mapped.`, '');
+    return readRow(existing).from;
   }
 
   const usedFrom = new Set(rows.map((r) => r.from.toLowerCase()));
-  const placeholder = GOOGLE_GEEZ_FONTS.find((p) => !usedFrom.has(p.toLowerCase())) || '';
+  const placeholder = automaticPlaceholders(google.families)
+    .find((p) => !usedFrom.has(p.toLowerCase()) && !sameName(p, name)) || '';
 
   // Fill a row that has no local font yet, otherwise add a new one.
   let row = [...rowsEl.children].find((r) => !readRow(r).to);
@@ -321,13 +353,64 @@ function quickAdd(name) {
   scheduleSave();
 
   const from = readRow(row).from;
+  if (quiet) return from;
   if (from) {
     afterSave = [`Mapped ${from} → ${name}. In Google, add "${from}" via Font ▸ More fonts and use it on your text.`, 'ok'];
   } else {
     row.querySelector('.from').focus();
     setStatus(`Now choose the Google placeholder font for ${name}.`, 'warn', true);
   }
+  return from;
 }
+
+// ---- Google Fonts list (placeholders) ---------------------------------------------
+function applyGoogleFonts(list) {
+  google.families = list.families;
+  google.fetched = list.fetched;
+  google.byName = new Map(list.families.map((f) => [f.name.toLowerCase(), f]));
+  refreshPickers();
+  updateAllRows();
+}
+
+function renderGoogleLine() {
+  const el = $('#gf-status');
+  const n = google.families.length;
+  const geez = google.families.filter((f) => f.geez).length;
+  const when = google.fetched ? new Date(google.fetched).toLocaleDateString() : '';
+  if (google.loading && !n) {
+    el.textContent = 'Loading the list of Google fonts…';
+  } else if (!n) {
+    el.textContent = `Couldn't load the list of Google fonts (${google.error}). Check your internet connection. `
+      + 'You can still type the name of a Google font.';
+  } else {
+    el.textContent = `Placeholders: ${n.toLocaleString()} Google fonts, ${geez} with Ge'ez letters. `
+      + (google.error ? `Offline: showing the list saved on ${when}.` : `Updated ${when}.`);
+  }
+  el.className = `muted small${google.error ? ' warn' : ''}`;
+  $('#gf-refresh').disabled = google.loading;
+}
+
+async function loadGoogleFonts({ force = false } = {}) {
+  google.loading = true;
+  renderGoogleLine();
+  if (!google.families.length) {
+    const cached = await cachedGoogleFonts(); // show the saved list right away
+    if (cached) applyGoogleFonts(cached);
+  }
+  const list = await getGoogleFonts({ force });
+  google.loading = false;
+  google.error = list.error ?? null;
+  if (list.families.length) applyGoogleFonts(list);
+  renderGoogleLine();
+  refreshPickers();
+
+  // Draw each Ge'ez Google font's sample in the real font.
+  const names = google.families.filter((f) => f.geez).map((f) => f.name);
+  (await loadGooglePreviews(names, 'ሰላም')).forEach((n) => google.previews.add(n));
+  refreshPickers();
+}
+
+$('#gf-refresh').addEventListener('click', () => loadGoogleFonts({ force: true }));
 
 async function loadAllFonts({ quiet = false } = {}) {
   if (fonts.loading || fonts.all || !canListAllFonts) return;
@@ -478,28 +561,85 @@ async function removeUpload(u) {
   );
 }
 
+/**
+ * Two fonts may not share a name: ask for another one.
+ * Resolves to the new name, or null if the user skips this font.
+ */
+function askForName(prepared) {
+  const form = $('#name-ask');
+  const input = $('#name-ask-input');
+  const error = $('#name-ask-err');
+  const sample = $('#name-ask-sample');
+  $('#name-ask-text').textContent = `An uploaded font is already called ${prepared.name}. `
+    + `Choose another name for "${prepared.fileName}":`;
+
+  // Preview the new font, so it's clear which one is being named.
+  const face = makeFontFace('GeezFonts pending upload', prepared.buffer);
+  document.fonts.add(face);
+  sample.style.fontFamily = fontStack('GeezFonts pending upload');
+
+  input.value = prepared.name;
+  error.textContent = '';
+  form.hidden = false;
+  form.scrollIntoView({ block: 'nearest' });
+  input.focus();
+  input.select();
+
+  return new Promise((resolve) => {
+    const finish = (name) => {
+      form.hidden = true;
+      form.onsubmit = null;
+      $('#name-ask-skip').onclick = null;
+      document.fonts.delete(face);
+      resolve(name);
+    };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        finish(checkName(input.value, await listUploads()));
+      } catch (err) {
+        error.textContent = err.message;
+        input.focus();
+      }
+    };
+    $('#name-ask-skip').onclick = () => finish(null);
+  });
+}
+
+/** Check, save and map each file. Any number of files, one after another. */
 async function uploadFiles(files) {
   if (!files.length) return;
   uploadBtn.disabled = true;
-  uploadBtn.textContent = 'Uploading…';
-  const added = [];
-  const errors = [];
+  uploadBtn.textContent = files.length > 1 ? `Uploading ${files.length} fonts…` : 'Uploading…';
+  setUploadMsg([]);
+  const lines = [];
+  let mapped = 0;
   for (const file of files) {
     try {
-      added.push(await addUpload(file));
+      const prepared = await prepareUpload(file);
+      let { name } = prepared;
+      if (nameTaken(name, await listUploads())) {
+        name = await askForName(prepared);
+        if (!name) { lines.push([`Skipped "${file.name}".`, 'warn']); continue; }
+      }
+      const meta = await saveUpload(prepared, name);
+      // Map it straight to a free Ge'ez Google font.
+      const from = quickAdd(meta.name, { quiet: true });
+      if (from) mapped++;
+      lines.push(from
+        ? [`Uploaded ${meta.name} and mapped it to the Google font ${from}.`, 'ok']
+        : [`Uploaded ${meta.name}. All Ge'ez Google fonts are in use: choose a Google placeholder for it below.`, 'warn']);
     } catch (err) {
-      errors.push(err instanceof FontFileError ? err.message : `Couldn't upload "${file.name}": ${err.message}`);
+      lines.push([err instanceof FontFileError ? err.message : `Couldn't upload "${file.name}": ${err.message}`, 'err']);
     }
+    setUploadMsg(lines); // show progress as files finish
   }
-  uploadBtn.disabled = false;
-  uploadBtn.textContent = '⤒ Upload font';
-
-  const names = added.map((u) => u.name).join(', ');
-  const lines = errors.map((e) => [e, 'err']);
-  if (added.length) {
-    lines.unshift([`Uploaded ${names}. Click "Use" to map ${added.length === 1 ? 'it' : 'a font'} to a Google placeholder font.`, 'ok']);
+  if (mapped) {
+    lines.push(['In Google Docs, Sheets or Slides, add the placeholder with Font ▸ More fonts and set your text to it.', '']);
   }
   setUploadMsg(lines);
+  uploadBtn.disabled = false;
+  uploadBtn.textContent = '⤒ Upload font';
 }
 
 uploadBtn.addEventListener('click', () => uploadInput.click());
@@ -555,13 +695,16 @@ $('#turn-on').addEventListener('click', () => {
 // ---- host access (Firefox asks the user to grant it) ---------------------------------
 async function refreshAccess() {
   if (!api.permissions?.contains) return;
-  const granted = await api.permissions.contains({ origins: GOOGLE_ORIGINS });
+  const granted = await api.permissions.contains({ origins: ACCESS_ORIGINS });
   $('#access').hidden = granted;
 }
 
 $('#grant').addEventListener('click', () => {
   // Must be called directly from the click handler (user gesture).
-  api.permissions.request({ origins: GOOGLE_ORIGINS }).then(refreshAccess);
+  api.permissions.request({ origins: ACCESS_ORIGINS }).then((ok) => {
+    refreshAccess();
+    if (ok) loadGoogleFonts({ force: true });
+  });
 });
 api.permissions?.onAdded?.addListener(refreshAccess);
 api.permissions?.onRemoved?.addListener(refreshAccess);
@@ -671,6 +814,7 @@ api.storage.onChanged.addListener((changes, area) => {
   renderChips();
   refreshAccess();
   showUploadsIfAsked();
+  loadGoogleFonts(); // cached list first; downloads a new one when it's a week old
 
   // Already allowed to read all fonts? Load them quietly in the background.
   if (await allFontsPermission() === 'granted') loadAllFonts({ quiet: true });

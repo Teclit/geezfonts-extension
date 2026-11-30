@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GeezFonts",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Use fonts installed on your computer, or uploaded .ttf/.otf files, like Ge'ez fonts, in Google Docs, Sheets and Slides.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -10,10 +10,10 @@
     "128": "icons/icon-128.png"
   },
   "permissions": ["storage", "unlimitedStorage"],
-  "host_permissions": ["https://docs.google.com/*"],
+  "host_permissions": ["https://docs.google.com/*", "https://fonts.google.com/*"],
   "background": {
     "service_worker": "background.js",
-    "scripts": ["background.js"]
+    "scripts": ["fontdb.js", "background.js"]
   },
   "action": {
     "default_title": "GeezFonts",

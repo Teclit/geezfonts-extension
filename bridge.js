@@ -1,6 +1,7 @@
 // GeezFonts — runs in the extension's ISOLATED world.
 // The MAIN-world script (inject.js) can't use extension APIs, so this script
-// reads the settings from storage and hands them over through DOM events:
+// reads the settings from storage (font files via background.js) and hands them
+// over through DOM events:
 //  - the active mappings (plus an attribute on <html>, in case the event is missed),
 //  - the uploaded fonts those mappings use (inject.js loads them with FontFace).
 (() => {
@@ -28,6 +29,16 @@
     document.dispatchEvent(new CustomEvent(EVENT, { detail: json }));
   }
 
+  // Font files live in the extension's IndexedDB, which this page can't open:
+  // background.js reads them for us. Cached per frame (an id's file never changes).
+  const fontData = new Map(); // id -> Promise<base64 | null>
+  function getFontData(id) {
+    if (!fontData.has(id)) {
+      fontData.set(id, api.runtime.sendMessage({ type: 'geezfonts:font-data', id }).catch(() => null));
+    }
+    return fontData.get(id);
+  }
+
   // Only uploaded fonts used by an active mapping are sent, so Google pages don't
   // load fonts they don't need.
   let sentFonts = null; // "id:name|…" of the fonts last sent
@@ -39,11 +50,12 @@
     if (!force && sig === sentFonts) return;
     sentFonts = sig;
 
-    const data = fonts.length ? await api.storage.local.get(fonts.map((u) => `upload:${u.id}`)) : {};
+    const data = await Promise.all(fonts.map((u) => getFontData(u.id)));
     if (sig !== sentFonts) return; // settings changed meanwhile; a newer push is running
     const list = fonts
-      .filter((u) => typeof data[`upload:${u.id}`] === 'string')
-      .map((u) => ({ id: u.id, name: clean(u.name), data: data[`upload:${u.id}`] }));
+      .map((u, i) => ({ id: u.id, name: clean(u.name), data: data[i] }))
+      .filter((f) => typeof f.data === 'string');
+    fonts.forEach((u, i) => { if (typeof data[i] !== 'string') fontData.delete(u.id); }); // retry later
     document.dispatchEvent(new CustomEvent(FONTS_EVENT, { detail: JSON.stringify(list) }));
   }
 

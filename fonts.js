@@ -1,15 +1,6 @@
 // GeezFonts — finding fonts on this computer and telling Ge'ez fonts apart.
 import { cleanName } from './shared.js';
 
-/** Google Fonts that contain Ge'ez (Ethiopic) letters: the best placeholders,
- *  because collaborators still see readable Ge'ez text. */
-export const GOOGLE_GEEZ_FONTS = [
-  'Noto Sans Ethiopic',
-  'Noto Serif Ethiopic',
-  'Abyssinica SIL',
-  'Menbere',
-];
-
 /** Well-known Ge'ez fonts people install. Each one is checked on this
  *  computer, so this works in every browser (including Firefox), without asking
  *  for any permission. Names that aren't installed are simply skipped. */
