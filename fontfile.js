@@ -69,13 +69,13 @@ export function inspectFont(buffer, fileName = '') {
   const family = displayName(v, tables.get('name'));
   if (countGeez(v, tables.get('cmap')) < MIN_GEEZ_LETTERS) {
     throw new FontFileError(`${family ? `${label} (${family})` : label} doesn't contain Ge'ez letters, `
-      + 'so it can\'t show Ge\'ez text. Choose a Ge\'ez (Ethiopic) font.');
+      + 'so it can\'t show Ge\'ez text. Choose a Ge\'ez font.');
   }
   return { format, family };
 }
 
 // ---- Ge'ez coverage -------------------------------------------------------------
-/** Ethiopic, Ethiopic Supplement, Ethiopic Extended, -A and -B. */
+/** The Ge'ez Unicode blocks: the main block, its supplement, and the three extended blocks. */
 const GEEZ_RANGES = [[0x1200, 0x139F], [0x2D80, 0x2DDF], [0xAB00, 0xAB2F], [0x1E7E0, 0x1E7FF]];
 const MIN_GEEZ_LETTERS = 20; // a real Ge'ez font has hundreds; a stray symbol or two doesn't count
 
@@ -145,7 +145,7 @@ function countFormat4(v, sub, end) {
 }
 
 /** A name for this one font file: its family, plus its style unless that's
- *  "Regular" ("Abyssinica SIL", "Noto Sans Ethiopic Bold"). */
+ *  "Regular" ("Menbere", "Ebrima Bold"). */
 function displayName(v, nameTable) {
   const family = readName(v, nameTable, 1) || readName(v, nameTable, 16);
   const style = readName(v, nameTable, 2);

@@ -5,21 +5,18 @@ import { cleanName } from './shared.js';
  *  computer, so this works in every browser (including Firefox), without asking
  *  for any permission. Names that aren't installed are simply skipped. */
 export const KNOWN_GEEZ_FONTS = [
-  'Nyala', 'Ebrima', 'Abyssinica SIL', 'Noto Sans Ethiopic', 'Noto Serif Ethiopic',
+  'Nyala', 'Ebrima',
   'Kefa', 'Menbere', 'Shiromeda', 'Zebidar',
   'Power Geez Unicode1', 'Power Geez Unicode2', 'Power Geez Unicode3', 'Power Geez Unicode4',
   'Power Geez Unicode5', 'Power Geez Unicode6', 'Power Geez Unicode7', 'Power Geez Unicode8',
   'Power Geez Unicode9', 'Power Geez Unicode10',
   'Visual Geez Unicode', 'Visual Geez Unicode Agazian', 'Visual Geez Unicode Title',
-  'GF Zemen Unicode', 'Geez Able', 'Geez Unicode', 'Ethiopia Jiret',
-  'Ethiopic Fantuwua', 'Ethiopic Hiwua', 'Ethiopic Tint', 'Ethiopic Wookianos',
-  'Ethiopic Yebse', 'Ethiopic Zelan', 'Ethiopic WashRa SemiBold', 'Ethiopic WashRa Bold',
-  'Ethiopic Yigezu Bisrat Gothic', 'Ethiopic Yigezu Bisrat Goffer',
+  'GF Zemen Unicode', 'Geez Able', 'Geez Unicode',
   'Washra', 'Wookianos', 'Yebse', 'Jiret', 'Zemen', 'Tera',
   'Code2000', 'FreeSerif',
 ];
 
-const GEEZ_NAME = /ethio|ge['’]?ez|abyssin|amhar|tigrin|nyala|ebrima|kefa|menbere|zemen|jiret|washra|wookianos|yebse|hiwua|fantuwua|shiromeda|zebidar|ግዕዝ|ኢትዮ|አማርኛ/i;
+const GEEZ_NAME = /ge['’]?ez|tigrin|tigre|amhar|nyala|ebrima|kefa|menbere|zemen|jiret|washra|wookianos|yebse|hiwua|fantuwua|shiromeda|zebidar|ግዕዝ|ትግርኛ|አማርኛ/i;
 
 /** Does the font's name suggest a Ge'ez font? */
 export const looksGeez = (name) => GEEZ_NAME.test(name);
@@ -28,7 +25,7 @@ export const looksGeez = (name) => GEEZ_NAME.test(name);
 // A font is used by canvas only if it is installed (and has the glyphs).
 // Compare the width of a test string in `"Font", generic` with `generic` alone:
 // any difference means the font was really used.
-const ETHIOPIC = 'ሀለሐመሠረሰሸቀበተቸኀነኘአከኸወዐዘዠየደጀገጠጨጰጸፀፈፐ';
+const GEEZ = 'ሀለሐመሠረሰሸቀበተቸኀነኘአከኸወዐዘዠየደጀገጠጨጰጸፀፈፐ';
 const LATIN = 'mmmmmmwwwwlli10OO@#';
 const GENERICS = ['monospace', 'serif', 'sans-serif'];
 
@@ -60,16 +57,16 @@ export function probeFont(name) {
 
   const q = `"${n}"`;
   let latin = false;
-  let ethiopic = false;
+  let geez = false;
   for (const g of GENERICS) {
     if (!latin && width(LATIN, `${q}, ${g}`) !== base(LATIN, g)) latin = true;
-    if (!ethiopic && width(ETHIOPIC, `${q}, ${g}`) !== base(ETHIOPIC, g)) ethiopic = true;
-    if (latin && ethiopic) break;
+    if (!geez && width(GEEZ, `${q}, ${g}`) !== base(GEEZ, g)) geez = true;
+    if (latin && geez) break;
   }
-  const installed = latin || ethiopic;
-  // The system's own Ethiopic fallback font (Nyala/Ebrima on Windows) measures the
+  const installed = latin || geez;
+  // The system's own Ge'ez fallback font (Nyala/Ebrima on Windows) measures the
   // same as the fallback, so also trust the name.
-  const result = { installed, geez: installed && (ethiopic || looksGeez(n)) };
+  const result = { installed, geez: installed && (geez || looksGeez(n)) };
   probeCache.set(key, result);
   return result;
 }

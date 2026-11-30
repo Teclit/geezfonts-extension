@@ -8,7 +8,7 @@ const norm = (s) => String(s).toLowerCase().normalize('NFKD')
   .replace(/[̀-ͯ]/g, '')
   .replace(/[\s'’`\-_.]/g, '');
 
-const GEEZ_WORDS = ['geez', 'ethiopic', 'ethiopia', 'amharic', 'tigrinya', 'ግዕዝ', 'አማርኛ', 'ትግርኛ'];
+const GEEZ_WORDS = ['geez', 'tigrinya', 'tigre', 'amharic', 'ግዕዝ', 'ትግርኛ', 'አማርኛ'];
 const MAX_OTHER = 150; // only render this many non-Ge'ez fonts at once
 
 /** Lower is better; Infinity = no match. */

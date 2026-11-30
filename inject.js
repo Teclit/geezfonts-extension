@@ -157,7 +157,7 @@
     }
     byName = next;
 
-    // Longest names first, so "Noto Sans Ethiopic" wins over a shorter overlapping name.
+    // Longest names first, so "Geez Unicode Bold" wins over a shorter overlapping name.
     const names = [...next.values()].map((r) => r.from).sort((a, b) => b.length - a.length);
     // family name as a whole token, optionally quoted, followed by "," or end
     re = names.length

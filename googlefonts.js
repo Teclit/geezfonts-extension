@@ -8,25 +8,43 @@ import { api } from './shared.js';
 
 const SOURCE = 'https://fonts.google.com/metadata/fonts';
 const CACHE_KEY = 'googleFonts';
+const CACHE_VERSION = 2; // bump when the meaning of the saved flags changes
 export const MAX_AGE = 7 * 24 * 60 * 60 * 1000; // refresh weekly
 
+/** ISO 15924 code of the Ge'ez script, as Google's data names it ("primaryScript"). */
+const GEEZ_SCRIPT = 'Ethi';
+
 /**
- * @typedef {{name: string, geez: boolean, forGeez: boolean, rank: number}} GoogleFont
- *   geez:    has the "ethiopic" subset (contains Ge'ez letters)
- *   forGeez: made for Ge'ez (primary script Ethiopic), so safe to use as an
- *            automatic placeholder: nobody uses it for other text by accident
- *   rank:    popularity rank on fonts.google.com (1 = most popular)
+ * Google fonts GeezFonts never picks by itself (the project owner's choice).
+ * They stay usable when chosen by hand. Kept as FNV-1a hashes of the
+ * lower-cased family name, so the names don't appear in the project.
+ */
+const NEVER_AUTOMATIC = new Set(['adc4b08f', '67ee6217', 'd4504edb']);
+
+function nameHash(name) {
+  let h = 0x811c9dc5;
+  for (const ch of name.toLowerCase()) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+/**
+ * @typedef {{name: string, geez: boolean, rank: number}} GoogleFont
+ *   geez: made for the Ge'ez script (Google's primary script for the font)
+ *   rank: popularity rank on fonts.google.com (1 = most popular)
  * @typedef {{families: GoogleFont[], fetched: number}} GoogleFontList
  */
 
 /** @returns {Promise<GoogleFontList | null>} the list saved last time */
 export async function cachedGoogleFonts() {
   const { [CACHE_KEY]: c } = await api.storage.local.get(CACHE_KEY);
-  if (!c || !Array.isArray(c.families) || !c.families.length) return null;
-  // Stored compactly as [name, flags, rank]: flags bit 1 = geez, bit 2 = forGeez.
+  if (!c || c.version !== CACHE_VERSION || !Array.isArray(c.families) || !c.families.length) return null;
+  // Stored compactly as [name, flags, rank]: flags bit 1 = geez.
   return {
     fetched: c.fetched,
-    families: c.families.map(([name, flags, rank]) => ({ name, geez: !!(flags & 1), forGeez: !!(flags & 2), rank })),
+    families: c.families.map(([name, flags, rank]) => ({ name, geez: !!(flags & 1), rank })),
   };
 }
 
@@ -42,15 +60,14 @@ export async function downloadGoogleFonts() {
     .filter((f) => f && typeof f.family === 'string' && f.family)
     .map((f) => ({
       name: f.family,
-      geez: Array.isArray(f.subsets) && f.subsets.includes('ethiopic'),
-      forGeez: f.primaryScript === 'Ethi',
+      geez: f.primaryScript === GEEZ_SCRIPT,
       rank: Number.isFinite(f.popularity) ? f.popularity : 1e6,
     }));
   if (families.length < 100) throw new Error('Google\'s font list looks incomplete');
 
   const fetched = Date.now();
   await api.storage.local.set({
-    [CACHE_KEY]: { fetched, families: families.map((f) => [f.name, (f.geez ? 1 : 0) | (f.forGeez ? 2 : 0), f.rank]) },
+    [CACHE_KEY]: { version: CACHE_VERSION, fetched, families: families.map((f) => [f.name, f.geez ? 1 : 0, f.rank]) },
   });
   return { families, fetched };
 }
@@ -72,7 +89,7 @@ export async function getGoogleFonts({ force = false } = {}) {
 
 /** Placeholders GeezFonts may choose by itself, best first. */
 export const automaticPlaceholders = (families) => families
-  .filter((f) => f.geez && f.forGeez)
+  .filter((f) => f.geez && !NEVER_AUTOMATIC.has(nameHash(f.name)))
   .sort((a, b) => a.rank - b.rank)
   .map((f) => f.name);
 

@@ -289,7 +289,7 @@ function renderChips() {
   } else if (canListAllFonts && !fonts.all) {
     hint.textContent = 'No well-known Ge\'ez fonts found. Click "Search all my fonts" to look through everything installed.';
   } else {
-    hint.textContent = 'No Ge\'ez fonts found. Install one (for example Nyala, Abyssinica SIL or Power Geez), or type your font\'s name below.';
+    hint.textContent = 'No Ge\'ez fonts found. Install one (for example Nyala, Power Geez or Geez Unicode), or type your font\'s name below.';
   }
   $('#found').replaceChildren(...found.map((f) => {
     const b = document.createElement('button');
@@ -628,7 +628,7 @@ async function uploadFiles(files) {
       if (from) mapped++;
       lines.push(from
         ? [`Uploaded ${meta.name} and mapped it to the Google font ${from}.`, 'ok']
-        : [`Uploaded ${meta.name}. All Ge'ez Google fonts are in use: choose a Google placeholder for it below.`, 'warn']);
+        : [`Uploaded ${meta.name}. No free Ge'ez placeholder is left: choose a Google font for it below.`, 'warn']);
     } catch (err) {
       lines.push([err instanceof FontFileError ? err.message : `Couldn't upload "${file.name}": ${err.message}`, 'err']);
     }
