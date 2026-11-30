@@ -83,6 +83,9 @@ export function probeFont(name) {
   return result;
 }
 
+/** Forget cached probe results, e.g. after uploaded fonts were added to the page. */
+export const forgetProbes = () => probeCache.clear();
+
 /** Ge'ez fonts from the built-in list that are installed here. Works everywhere. */
 export function detectKnownGeezFonts() {
   return KNOWN_GEEZ_FONTS

@@ -5,7 +5,9 @@
 // first sets `ctx.font = "13px Rubik, sans-serif"` (for example). We wrap the
 // `font` setter so that a "placeholder" Google font you choose is replaced by a
 // font installed on your computer — canvas can use any installed system font
-// by its family name, no @font-face needed.
+// by its family name, no @font-face needed. Fonts the user uploaded (.ttf/.otf)
+// are added to the page with the FontFace API under their GeezFonts name, so
+// they work exactly like installed fonts.
 //
 // DOM text (cell editor, formula bar, font menu) is handled with an injected
 // stylesheet that targets elements whose inline style uses the placeholder font.
@@ -17,6 +19,12 @@
   const ATTR = 'data-geezfonts-map';
   const EVENT = 'geezfonts:update';
   const STYLE_ID = 'geezfonts-override';
+  const FONTS_EVENT = 'geezfonts:fonts';
+  const READY_EVENT = 'geezfonts:ready';
+
+  // Captured before Google's scripts run.
+  const NativeFontFace = window.FontFace;
+  const fontSet = document.fonts;
 
   /** lower-cased placeholder -> { from, to } */
   let byName = new Map();
@@ -164,12 +172,67 @@
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', updateStyle, { once: true });
     } else {
-      // Nudge Sheets/Docs to redraw with the new fonts.
-      window.dispatchEvent(new Event('resize'));
+      redraw();
     }
   }
 
+  /** Nudge Sheets/Docs to redraw with the new fonts. */
+  function redraw() {
+    if (document.readyState !== 'loading') window.dispatchEvent(new Event('resize'));
+  }
+
+  // ---- uploaded fonts (sent by bridge.js as base64) ---------------------------
+  const faces = new Map(); // "id|name" -> FontFace
+
+  function decodeBase64(b64) {
+    if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(b64);
+    const s = atob(b64);
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+
+  // Chromium takes the family name literally; Firefox parses it as CSS, where
+  // names like "2Geez" need quotes.
+  function makeFace(name, data) {
+    try {
+      const face = new NativeFontFace(name, data);
+      if (face.status !== 'error') return face;
+    } catch (_) { /* fall through */ }
+    return new NativeFontFace(quote(name), data);
+  }
+
+  function applyFonts(json) {
+    if (!NativeFontFace || !fontSet) return;
+    let list = [];
+    try { list = JSON.parse(json || '[]'); } catch (_) { /* ignore */ }
+
+    const keep = new Set();
+    const loading = [];
+    for (const f of Array.isArray(list) ? list : []) {
+      const name = clean(f && f.name);
+      if (!name || typeof f.id !== 'string' || typeof f.data !== 'string') continue;
+      const key = `${f.id}|${name}`;
+      keep.add(key);
+      if (faces.has(key)) continue;
+      try {
+        // Binary font data: no network request, so the page's CSP doesn't apply.
+        const face = makeFace(name, decodeBase64(f.data));
+        faces.set(key, face);
+        fontSet.add(face);
+        loading.push(face.load());
+      } catch (_) { /* unreadable font: the placeholder is used instead */ }
+    }
+    for (const [key, face] of faces) {
+      if (!keep.has(key)) { fontSet.delete(face); faces.delete(key); }
+    }
+    if (loading.length) Promise.allSettled(loading).then(redraw);
+  }
+
   document.addEventListener(EVENT, (e) => apply(e.detail));
+  document.addEventListener(FONTS_EVENT, (e) => applyFonts(e.detail));
   const initial = document.documentElement && document.documentElement.getAttribute(ATTR);
   if (initial) apply(initial);
+  // Ask bridge.js to (re)send everything, in case it ran before we were listening.
+  document.dispatchEvent(new CustomEvent(READY_EVENT));
 })();

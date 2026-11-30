@@ -4,9 +4,12 @@ import {
 } from './shared.js';
 import {
   GOOGLE_GEEZ_FONTS, probeFont, looksGeez, detectKnownGeezFonts,
-  canListAllFonts, allFontsPermission, listAllFonts,
+  canListAllFonts, allFontsPermission, listAllFonts, forgetProbes,
 } from './fonts.js';
 import { FontPicker } from './picker.js';
+import {
+  FontFileError, listUploads, addUpload, renameUpload, deleteUpload, restoreUpload, registerUploads,
+} from './uploads.js';
 
 const $ = (s) => document.querySelector(s);
 const rowsEl = $('#rows');
@@ -18,7 +21,8 @@ const ui = { previewText: DEFAULT_PREVIEW, previewSize: 22 };
 
 // Installed fonts: the built-in Ge'ez list is checked right away (every browser);
 // the full list needs the Local Font Access API (Chromium) and a permission.
-const fonts = { known: [], all: null, loading: false, index: new Map() };
+// Uploaded fonts (.ttf/.otf saved by GeezFonts) are listed too.
+const fonts = { known: [], all: null, uploads: [], loading: false, index: new Map() };
 
 // ---- status & toast ----------------------------------------------------------------
 let statusTimer;
@@ -49,8 +53,17 @@ function rebuildIndex() {
     const prev = map.get(k);
     map.set(k, prev ? { ...f, geez: f.geez || prev.geez } : f);
   }
+  // An uploaded font wins over an installed font with the same name, as it does in Google.
+  for (const u of fonts.uploads) {
+    map.set(u.name.toLowerCase(), {
+      name: u.name, installed: true, uploaded: true, note: 'Uploaded',
+      geez: looksGeez(u.name) || probeFont(u.name).geez,
+    });
+  }
   fonts.index = map;
 }
+
+const uploadNamed = (name) => fonts.uploads.find((u) => sameName(u.name, name));
 
 const localItems = () => [...fonts.index.values()];
 
@@ -168,6 +181,8 @@ function updateRow(row, duplicate) {
     text = 'Placeholder and local font are the same'; kind = 'warn';
   } else if (duplicate) {
     text = 'Placeholder used twice. Only the first one applies'; kind = 'warn';
+  } else if (uploadNamed(to)) {
+    text = isGeezFont(to) ? '✓ Uploaded · Ge\'ez' : '✓ Uploaded'; kind = 'ok';
   } else if (!probeFont(to).installed) {
     text = '⚠ Not found on this computer. Check the spelling'; kind = 'warn';
   } else {
@@ -239,7 +254,7 @@ function renderRows(mappings) {
 
 // ---- Ge'ez fonts found on this computer ------------------------------------------------
 function renderChips() {
-  const found = localItems().filter((f) => f.geez).sort((a, b) => a.name.localeCompare(b.name));
+  const found = localItems().filter((f) => f.geez && !f.uploaded).sort((a, b) => a.name.localeCompare(b.name));
   const hint = $('#found-hint');
   if (found.length) {
     hint.textContent = `Found ${plural(found.length, 'Ge\'ez font')}. Click one to use it in Google Docs, Sheets and Slides.`;
@@ -270,8 +285,8 @@ function renderChips() {
 
 function markChips() {
   const used = new Set(readRows().map((r) => r.to.toLowerCase()));
-  for (const chip of $('#found').children) {
-    chip.classList.toggle('used', used.has(chip.dataset.name.toLowerCase()));
+  for (const el of [...$('#found').children, ...$('#uploads').children]) {
+    el.classList.toggle('used', used.has(el.dataset.name.toLowerCase()));
   }
 }
 
@@ -340,6 +355,183 @@ async function loadAllFonts({ quiet = false } = {}) {
     refreshPickers();
     updateAllRows();
   }
+}
+
+// ---- uploaded fonts ------------------------------------------------------------------
+const uploadBtn = $('#upload-btn');
+const uploadInput = $('#upload-input');
+const uploadsCard = $('#uploads-card');
+
+/** Show messages above the list: setUploadMsg([[text, 'ok' | 'err'], …]). */
+function setUploadMsg(lines) {
+  const el = $('#upload-msg');
+  el.replaceChildren(...lines.map(([text, kind]) => {
+    const line = document.createElement('span');
+    line.className = kind;
+    line.textContent = text;
+    return line;
+  }));
+  el.hidden = !lines.length;
+}
+
+const formatSize = (bytes) => (bytes >= 1024 * 1024
+  ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+/** Read the list from storage, load the fonts into this page, refresh everything. */
+async function refreshUploads() {
+  fonts.uploads = await listUploads();
+  await registerUploads(fonts.uploads);
+  forgetProbes(); // fonts were added or removed: measure again
+  rebuildIndex();
+  renderUploads();
+  renderChips();
+  refreshPickers();
+  updateAllRows();
+}
+
+function renderUploads() {
+  $('#uploads').replaceChildren(...fonts.uploads.map(uploadItem));
+  markChips();
+}
+
+function uploadItem(u) {
+  const li = document.createElement('li');
+  li.className = 'upload';
+  li.dataset.name = u.name;
+
+  const sample = document.createElement('div');
+  sample.className = 'upload-sample';
+  sample.textContent = 'ሰላም Abc';
+  sample.style.fontFamily = fontStack(u.name);
+
+  const info = document.createElement('div');
+  info.className = 'upload-info';
+  const name = document.createElement('div');
+  name.className = 'upload-name';
+  name.textContent = u.name;
+  const meta = document.createElement('div');
+  meta.className = 'upload-meta';
+  meta.textContent = [u.fileName, formatSize(u.size), isGeezFont(u.name) && 'Ge\'ez'].filter(Boolean).join(' · ');
+  info.append(name, meta);
+
+  const button = (label, title, onClick, cls = 'ghost') => {
+    const b = document.createElement('button');
+    b.className = cls;
+    b.textContent = label;
+    b.title = title;
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  const actions = document.createElement('div');
+  actions.className = 'upload-actions';
+  actions.append(
+    button('Use', `Map a Google placeholder font to ${u.name}`, () => quickAdd(u.name)),
+    button('Rename', `Rename ${u.name}`, () => startRename(name, u)),
+    button('Delete', `Delete ${u.name}`, () => removeUpload(u), 'ghost delete'),
+  );
+
+  li.append(sample, info, actions);
+  return li;
+}
+
+function startRename(nameEl, u) {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.value = u.name;
+  input.spellcheck = false;
+  input.setAttribute('aria-label', `New name for ${u.name}`);
+  nameEl.replaceWith(input);
+  input.focus();
+  input.select();
+
+  let done = false;
+  const finish = async (commit) => {
+    if (done) return;
+    done = true;
+    const next = cleanName(input.value);
+    if (!commit || !next || next === u.name) { input.replaceWith(nameEl); return; }
+    try {
+      if (saveTimer) { clearTimeout(saveTimer); await save(); } // don't lose pending row edits
+      await renameUpload(u.id, next);
+      setUploadMsg([[`Renamed ${u.name} to ${next}. Mappings that used it were updated.`, 'ok']]);
+    } catch (err) {
+      if (input.isConnected) input.replaceWith(nameEl);
+      setUploadMsg([[err.message, 'err']]);
+    }
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  });
+  input.addEventListener('blur', () => finish(true));
+}
+
+async function removeUpload(u) {
+  const backup = await deleteUpload(u.id);
+  if (!backup) return;
+  const users = readRows().filter((r) => sameName(r.to, u.name)).length;
+  setUploadMsg([]);
+  showToast(
+    users ? `Deleted ${u.name}. ${plural(users, 'mapping')} still use${users === 1 ? 's' : ''} it.` : `Deleted ${u.name}`,
+    () => restoreUpload(backup),
+  );
+}
+
+async function uploadFiles(files) {
+  if (!files.length) return;
+  uploadBtn.disabled = true;
+  uploadBtn.textContent = 'Uploading…';
+  const added = [];
+  const errors = [];
+  for (const file of files) {
+    try {
+      added.push(await addUpload(file));
+    } catch (err) {
+      errors.push(err instanceof FontFileError ? err.message : `Couldn't upload "${file.name}": ${err.message}`);
+    }
+  }
+  uploadBtn.disabled = false;
+  uploadBtn.textContent = '⤒ Upload font';
+
+  const names = added.map((u) => u.name).join(', ');
+  const lines = errors.map((e) => [e, 'err']);
+  if (added.length) {
+    lines.unshift([`Uploaded ${names}. Click "Use" to map ${added.length === 1 ? 'it' : 'a font'} to a Google placeholder font.`, 'ok']);
+  }
+  setUploadMsg(lines);
+}
+
+uploadBtn.addEventListener('click', () => uploadInput.click());
+uploadInput.addEventListener('change', () => {
+  const files = [...uploadInput.files];
+  uploadInput.value = '';
+  uploadFiles(files);
+});
+
+// Drag and drop onto the card. Elsewhere, dropping a file must not open it in the tab.
+const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('drop', (e) => { if (hasFiles(e)) e.preventDefault(); });
+uploadsCard.addEventListener('dragover', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  uploadsCard.classList.add('dragging');
+});
+uploadsCard.addEventListener('dragleave', (e) => {
+  if (!uploadsCard.contains(e.relatedTarget)) uploadsCard.classList.remove('dragging');
+});
+uploadsCard.addEventListener('drop', (e) => {
+  uploadsCard.classList.remove('dragging');
+  uploadFiles([...(e.dataTransfer?.files ?? [])]);
+});
+
+/** Opened from the popup's "Upload font" button. */
+function showUploadsIfAsked() {
+  if (location.hash !== '#uploads') return;
+  uploadsCard.scrollIntoView({ block: 'start' });
+  uploadsCard.classList.add('flash');
+  uploadBtn.focus();
 }
 
 // ---- on/off switch -----------------------------------------------------------------
@@ -444,8 +636,10 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Changes made elsewhere (popup, keyboard shortcut, another computer via sync).
+// Changes made elsewhere (popup, keyboard shortcut, another computer via sync),
+// and uploaded fonts being added, renamed or deleted.
 api.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.uploads) refreshUploads();
   if (area !== 'sync') return;
   if (changes.enabled) showEnabled(changes.enabled.newValue !== false);
   if (changes.mappings) {
@@ -468,7 +662,7 @@ api.storage.onChanged.addListener((changes, area) => {
   $('#preview-size').value = String(ui.previewSize);
 
   fonts.known = detectKnownGeezFonts();
-  rebuildIndex();
+  await refreshUploads();
 
   lastSaved = JSON.stringify(mappings);
   showEnabled(enabled);
@@ -476,6 +670,7 @@ api.storage.onChanged.addListener((changes, area) => {
   $('#guide').open = mappings.length === 0;
   renderChips();
   refreshAccess();
+  showUploadsIfAsked();
 
   // Already allowed to read all fonts? Load them quietly in the background.
   if (await allFontsPermission() === 'granted') loadAllFonts({ quiet: true });

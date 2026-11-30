@@ -1,9 +1,18 @@
 import {
-  api, fontStack, plural, loadSettings, saveMappings, saveEnabled, googleTabs, reloadGoogleTabs,
+  api, fontStack, plural, sameName, loadSettings, saveMappings, saveEnabled, googleTabs, reloadGoogleTabs,
 } from './shared.js';
+import { listUploads, registerUploads } from './uploads.js';
 
 const $ = (s) => document.querySelector(s);
 let mappings = [];
+let uploads = [];
+
+const isUploaded = (name) => uploads.some((u) => sameName(u.name, name));
+
+/** Load the uploaded fonts that mappings use, so the previews show them. */
+function previewUploads() {
+  registerUploads(uploads.filter((u) => mappings.some((m) => sameName(m.to, u.name))));
+}
 
 function showEnabled(on) {
   $('#master').checked = on;
@@ -26,7 +35,7 @@ function render() {
     to.style.fontFamily = fontStack(m.to);
     const from = document.createElement('div');
     from.className = 'from';
-    from.textContent = `replaces ${m.from}`;
+    from.textContent = `replaces ${m.from}${isUploaded(m.to) ? ' · uploaded font' : ''}`;
     text.append(to, from);
 
     const sw = document.createElement('span');
@@ -63,6 +72,12 @@ $('#master').addEventListener('change', (e) => {
 });
 $('#settings').addEventListener('click', () => { api.runtime.openOptionsPage(); window.close(); });
 $('#setup').addEventListener('click', () => { api.runtime.openOptionsPage(); window.close(); });
+// The file dialog would close the popup (always in Firefox, often in Chromium),
+// so uploading happens on the settings page.
+$('#upload').addEventListener('click', () => {
+  api.tabs.create({ url: api.runtime.getURL('options.html#uploads') });
+  window.close();
+});
 $('#reload').addEventListener('click', async () => {
   const n = await reloadGoogleTabs();
   $('#hint').textContent = `Reloaded ${plural(n, 'Google tab')}.`;
@@ -71,12 +86,14 @@ $('#reload').addEventListener('click', async () => {
 api.storage.onChanged.addListener((changes, area) => {
   if (area !== 'sync') return;
   if (changes.enabled) showEnabled(changes.enabled.newValue !== false);
-  if (changes.mappings) { mappings = changes.mappings.newValue ?? []; render(); }
+  if (changes.mappings) { mappings = changes.mappings.newValue ?? []; render(); previewUploads(); }
 });
 
-loadSettings().then((s) => {
+Promise.all([loadSettings(), listUploads()]).then(([s, list]) => {
   mappings = s.mappings;
+  uploads = list;
   showEnabled(s.enabled);
   render();
+  previewUploads();
 });
 refreshReload();

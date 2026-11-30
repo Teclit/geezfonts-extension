@@ -1,6 +1,6 @@
 # GeezFonts
 
-Use fonts installed on your computer, such as Geez fonts, in **Google Docs, Sheets and Slides**.
+Use fonts installed on your computer, such as Geez fonts, in **Google Docs, Sheets and Slides**. You can also upload a `.ttf` or `.otf` font file without installing it.
 
 Google's editors only offer fonts from Google Fonts. GeezFonts works around this: you pick a Google font you never use (the **placeholder**) and tell the extension which installed font to use in its place. Whenever Google draws text in the placeholder font, your browser draws it with your local font.
 
@@ -51,13 +51,31 @@ GeezFonts checks for well-known Ge'ez fonts (Nyala, Ebrima, Abyssinica SIL, Powe
 
 **Changes save automatically.** Open Google tabs update right away. If some text doesn't change, click **⟳ Reload Google tabs**.
 
+### Uploading a font file (no installation needed)
+
+If a font isn't installed on your computer, you can upload its file instead:
+
+1. Click the GeezFonts icon ▸ **⤒ Upload font** (or open the settings and find **Uploaded fonts**).
+2. Click **⤒ Upload font** and choose one or more `.ttf` or `.otf` files, or drag the files onto that section.
+3. Click **Use** next to the uploaded font. GeezFonts maps it to a free Ge'ez placeholder font, as with the quick way above.
+
+Uploaded fonts:
+
+- are saved inside the browser, so they're still there after a restart. You don't need to install them in Windows/macOS/Linux,
+- show up in the **Font on this computer** list with the label *Uploaded*,
+- can be **renamed** (mappings that use the font are updated too) or **deleted** (with Undo).
+
+GeezFonts checks each file before saving it. Files that aren't fonts, damaged fonts, web fonts (`.woff`/`.woff2`), font collections (`.ttc`), files over 15 MB and fonts already uploaded are rejected with a message explaining why.
+
+> Uploaded fonts stay in this browser. Mappings sync to your other computers, but the font files don't, so upload them there too.
+
 ### Everyday use: the toolbar popup
 
 Click the GeezFonts icon to:
 
 - turn GeezFonts **on or off** with one switch (the icon shows `OFF` while it's off),
 - turn individual mappings on or off,
-- reload your open Google tabs, or open the settings.
+- upload a font file, reload your open Google tabs, or open the settings.
 
 Keyboard shortcut: **Alt+Shift+G** turns GeezFonts on or off. You can change it at `chrome://extensions/shortcuts`.
 
@@ -65,7 +83,7 @@ Keyboard shortcut: **Alt+Shift+G** turns GeezFonts on or off. You can change it 
 
 - **Preview text and size**: type your own text (for example a line from your document) to compare fonts.
 - **Undo**: removing a mapping can be undone from the message at the bottom.
-- **Export / Import**: save your mappings to a `.json` file and load them on another browser or computer.
+- **Export / Import**: save your mappings to a `.json` file and load them on another browser or computer. Uploaded font files aren't included.
 
 ---
 
@@ -89,6 +107,8 @@ With this setup, any text set in *Noto Sans Ethiopic* is drawn with **Nyala** on
 | Works in Chrome but not Firefox | Open the settings page and click **Allow access** for docs.google.com. |
 | "Search all my fonts" is missing | That button only exists in Chromium browsers. Firefox still finds well-known Ge'ez fonts. For other fonts, type the family name by hand. |
 | My Ge'ez font isn't in the "found" list | Click **Search all my fonts** (Chromium), or type its name in **Font on this computer**. The badge tells you if it's installed. |
+| "Upload font" opens the settings page | That's on purpose. Browsers close the popup when a file dialog opens, so files are picked on the settings page. |
+| My uploaded font is rejected | Use the `.ttf` or `.otf` file. `.woff`, `.woff2` and `.ttc` files can't be uploaded. If the message says the font is damaged, download it again. |
 | Some text still looks wrong | Make sure the text really uses the placeholder font (check the Font menu), not a similar one. |
 
 - Font names are not case-sensitive, but the spelling must match.
@@ -104,10 +124,12 @@ Google Docs and Sheets draw most text on a `<canvas>`. Before drawing, they set 
 | File | Role |
 | --- | --- |
 | `manifest.json` | Manifest V3. Runs the content scripts on `https://docs.google.com/*`, in all frames, at `document_start`. |
-| `inject.js` | Runs in the page's **MAIN** world before Google's scripts. Wraps the `font` setter (all placeholders are matched in a single regex pass, and results are cached per font string) on `CanvasRenderingContext2D` and `OffscreenCanvasRenderingContext2D`, swapping the placeholder family for `"Local Font", "Placeholder"`. The getter still returns the original value, so Google's own font caching keeps working. It also adds a stylesheet that overrides DOM text (cell editor, formula bar, menus) whose inline style uses the placeholder. |
-| `bridge.js` | Runs in the **isolated** world. Reads `mappings` and the global `enabled` switch from `storage.sync` and passes them to `inject.js` with a `geezfonts:update` DOM event and a `data-geezfonts-map` attribute on `<html>`. Sends updates live when settings change. |
+| `inject.js` | Runs in the page's **MAIN** world before Google's scripts. Registers uploaded fonts with `new FontFace(name, bytes)` (binary data, so Google's `font-src` CSP doesn't block it). Wraps the `font` setter (all placeholders are matched in a single regex pass, and results are cached per font string) on `CanvasRenderingContext2D` and `OffscreenCanvasRenderingContext2D`, swapping the placeholder family for `"Local Font", "Placeholder"`. The getter still returns the original value, so Google's own font caching keeps working. It also adds a stylesheet that overrides DOM text (cell editor, formula bar, menus) whose inline style uses the placeholder. |
+| `bridge.js` | Runs in the **isolated** world. Reads `mappings` and the global `enabled` switch from `storage.sync` and passes them to `inject.js` with a `geezfonts:update` DOM event and a `data-geezfonts-map` attribute on `<html>`. Sends the uploaded fonts that active mappings use (from `storage.local`) with a `geezfonts:fonts` event. Sends updates live when settings change; `inject.js` sends `geezfonts:ready` so nothing is missed. |
+| `uploads.js` | Uploaded fonts: save, rename (and update mappings), delete/undo, and load them into the settings page and popup for previews. |
+| `fontfile.js` | Checks an uploaded file (sfnt signature, table directory, required tables) and reads its name from the `name` table. |
 | `options.html` / `options.js` / `options.css` | Settings page: autosaving mappings, status badges, preview, quick-add for detected Ge'ez fonts, import/export, and host access in Firefox. |
-| `popup.html` / `popup.js` | Toolbar popup: master switch, per-mapping switches, reload Google tabs. |
+| `popup.html` / `popup.js` | Toolbar popup: master switch, per-mapping switches, upload font, reload Google tabs. |
 | `picker.js` | Searchable, keyboard-accessible font picker that lists Ge'ez fonts first. |
 | `fonts.js` | Font detection: probes well-known Ge'ez fonts with canvas text measurement (all browsers), lists every font with the Local Font Access API (Chromium), and checks whether a font contains Ethiopic letters. |
 | `shared.js` / `ui.css` | Helpers and styles shared by the settings page and the popup. |
@@ -119,6 +141,16 @@ Stored data format (`storage.sync`):
 { "enabled": true, "mappings": [ { "enabled": true, "from": "Noto Sans Ethiopic", "to": "Nyala" } ] }
 ```
 
+Uploaded fonts (`storage.local`, with the `unlimitedStorage` permission because Chromium's default limit is 10 MB):
+
+```json
+{
+  "uploads": [ { "id": "…", "name": "Abyssinica SIL", "fileName": "AbyssinicaSIL-Regular.ttf",
+                 "format": "truetype", "size": 1234567, "hash": "sha-256…", "added": 1764460800000 } ],
+  "upload:<id>": "<the font file, base64>"
+}
+```
+
 ### Privacy
 
-GeezFonts collects no data and makes no network requests. It only needs the `storage` permission and access to `docs.google.com`.
+GeezFonts collects no data and makes no network requests. It only needs the `storage` and `unlimitedStorage` permissions and access to `docs.google.com`. Uploaded fonts never leave your browser.

@@ -38,7 +38,8 @@
     <ol>
       <li>In Google Docs, Sheets or Slides, open <b>Font ▸ More fonts</b> and add a Google font to use as a
         <i>placeholder</i>, for example <b>Noto Sans Ethiopic</b>.</li>
-      <li>Below, match that placeholder with a font on your computer. Changes save automatically.</li>
+      <li>Below, match that placeholder with a font on your computer, or with a font file you uploaded.
+        Changes save automatically.</li>
       <li>In Google, set your text to the placeholder font. On this computer it now shows in your own font.</li>
     </ol>
     <p class="muted small">Only you see your local font. Collaborators, downloads and printing use the placeholder.
@@ -52,6 +53,18 @@
     </div>
     <p class="muted small" id="found-hint">Looking for fonts…</p>
     <div id="found" class="chips"></div>
+  </section>
+
+  <section class="card" id="uploads-card">
+    <div class="card-head">
+      <h2>Uploaded fonts</h2>
+      <button id="upload-btn" class="primary">⤒ Upload font</button>
+      <input type="file" id="upload-input" accept=".ttf,.otf" multiple hidden>
+    </div>
+    <p class="muted small">Use a <b>.ttf</b> or <b>.otf</b> file without installing it on your computer.
+      GeezFonts keeps it in this browser, so it's still there after a restart. You can also drop font files here.</p>
+    <p id="upload-msg" class="upload-msg" role="status" aria-live="polite" hidden></p>
+    <ul id="uploads" class="uploads"></ul>
   </section>
 
   <section class="card">
@@ -85,7 +98,7 @@
 
   <footer class="muted small">
     Tip: press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> to turn GeezFonts on or off.
-    Mappings sync to other computers signed in to the same browser profile.
+    Mappings sync to other computers signed in to the same browser profile; uploaded fonts stay in this browser.
     GeezFonts collects no data and makes no network requests.
   </footer>
 </main>
