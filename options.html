@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>GeezFonts settings</title>
+  <link rel="icon" href="icons/icon-32.png">
+  <style>
+    :root { --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --accent:#0f7b6c; --bg:#fff; --soft:#f6f8fa; --warn-bg:#fff8c5; --warn-line:#d4a72c; }
+    @media (prefers-color-scheme: dark) {
+      :root { --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --accent:#2fb39f; --bg:#0d1117; --soft:#151b23; --warn-bg:#272115; --warn-line:#9e6a03; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; font:14px/1.5 system-ui, sans-serif; color:var(--fg); background:var(--bg); }
+    main { max-width:880px; margin:40px auto; padding:0 24px; }
+    header { display:flex; align-items:center; gap:12px; margin-bottom:4px; }
+    header img { width:36px; height:36px; }
+    h1 { font-size:22px; margin:0; }
+    p.lead { color:var(--muted); margin:0 0 24px; }
+    .notice { display:flex; align-items:center; gap:12px; background:var(--warn-bg); border:1px solid var(--warn-line); border-radius:8px; padding:12px 14px; margin:0 0 20px; }
+    .notice[hidden] { display:none; }
+    .notice p { margin:0; flex:1; }
+    ol.how { background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:14px 14px 14px 34px; margin:0 0 24px; }
+    ol.how li { margin:2px 0; }
+    table { width:100%; border-collapse:collapse; }
+    th { text-align:left; font-weight:600; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; padding:6px 8px; border-bottom:1px solid var(--line); }
+    td { padding:8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+    td.arrow { color:var(--muted); width:20px; text-align:center; }
+    input[type=text] { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); font:inherit; }
+    input[type=text]:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+    .preview { font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px; }
+    button { font:inherit; padding:7px 14px; border-radius:6px; border:1px solid var(--line); background:var(--soft); color:var(--fg); cursor:pointer; }
+    button:hover { border-color:var(--accent); }
+    button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+    button.remove { padding:4px 10px; }
+    .bar { display:flex; gap:8px; margin:16px 0; flex-wrap:wrap; }
+    #status { min-height:1.5em; color:var(--muted); }
+    #status.ok { color:#1a7f37; } #status.err { color:#d1242f; }
+    footer { margin-top:32px; color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icons/icon-128.png" alt="">
+    <h1>GeezFonts</h1>
+  </header>
+  <p class="lead">Use fonts installed on your computer in Google Docs, Sheets and Slides. Pick a Google font as a placeholder, and on this computer it is drawn with your installed font instead.</p>
+
+  <div id="access" class="notice" hidden>
+    <p><b>GeezFonts needs access to docs.google.com</b> to change how fonts are drawn there.</p>
+    <button id="grant" class="primary">Allow access</button>
+  </div>
+
+  <ol class="how">
+    <li>In Google Sheets or Docs, go to <b>Font ▸ More fonts</b> and add a Google font you never use otherwise (the <i>placeholder</i>).</li>
+    <li>Below, map that placeholder to the font installed on your computer, then click <b>Save</b>.</li>
+    <li>Reload your Google tab and apply the placeholder font to your text.</li>
+  </ol>
+
+  <table>
+    <thead>
+      <tr><th>On</th><th>Placeholder font in Google</th><th></th><th>Font on this computer</th><th>Preview</th><th></th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <div class="bar">
+    <button id="add">+ Add mapping</button>
+    <button id="load-fonts" title="Chrome, Edge, Brave and Opera only (Local Font Access API)">List my installed fonts</button>
+    <span style="flex:1"></span>
+    <button id="save" class="primary">Save</button>
+  </div>
+  <div id="status"></div>
+
+  <footer>Only you see the local font. Collaborators, downloads and printing use the placeholder font.</footer>
+
+  <datalist id="local-fonts"></datalist>
+
+  <template id="row-tpl">
+    <tr>
+      <td><input type="checkbox" class="enabled" checked></td>
+      <td><input type="text" class="from" placeholder="e.g. Noto Sans Ethiopic" spellcheck="false"></td>
+      <td class="arrow">→</td>
+      <td><input type="text" class="to" list="local-fonts" placeholder="e.g. Your installed font" spellcheck="false"></td>
+      <td><div class="preview">Aa ሰላም 123</div></td>
+      <td><button class="remove" title="Remove">✕</button></td>
+    </tr>
+  </template>
+</main>
+<script src="options.js"></script>
+</body>
+</html>
