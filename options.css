@@ -21,6 +21,8 @@ p { margin: 0; }
 .guide[open] summary::before { transform: rotate(90deg); }
 .guide ol { margin: 10px 0 8px; padding-left: 22px; }
 .guide li { margin: 4px 0; }
+.guide-link { margin-top: 8px; }
+.guide-link a { color: var(--accent); }
 
 /* detected Ge'ez fonts */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

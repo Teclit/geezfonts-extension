@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeezFonts user guide</title>
+<link rel="icon" href="../../icons/icon-32.png">
+<link rel="stylesheet" href="guide.css" media="screen">
+<link rel="stylesheet" href="print.css" media="print">
+<script src="guide.js" defer></script>
+</head>
+<body>
+
+<a class="skip screen-only" href="#overview">Skip to the guide</a>
+<header class="masthead screen-only" id="top">
+  <div class="wrap masthead-inner">
+    <a class="brand" href="#top"><img src="../../icons/icon-48.png" width="32" height="32" alt="">GeezFonts</a>
+    <span class="guide-label">User guide</span>
+    <div class="actions">
+      <details class="preferences" hidden>
+        <summary><span class="type-icon" aria-hidden="true">Aa</span> <span>Reading settings</span></summary>
+        <div class="preferences-panel">
+          <label for="theme">Appearance</label>
+          <select id="theme"><option value="system">System default</option><option value="light">Light</option><option value="dark">Dark</option></select>
+          <label for="text-size">Guide text size</label>
+          <select id="text-size"><option value="standard">Standard</option><option value="large">Large</option><option value="extra-large">Extra large</option></select>
+        </div>
+      </details>
+      <a class="pdf-link" href="../GeezFonts-User-Guide.pdf" target="_blank" rel="noopener">Printable PDF <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <header class="cover">
+    <div class="cover-copy">
+      <img class="logo print-only" src="../../icons/icon-128.png" alt="">
+      <p class="print-only">GeezFonts user guide · Version 2.2</p>
+      <h1>Your fonts in <em>Google Docs.</em></h1>
+      <p class="sub">Use your own Ge’ez typefaces in Google Docs, Sheets and Slides. Follow along from your first font file to your first line of text.</p>
+      <div class="cover-links screen-only">
+        <a class="start" href="#install">Start setup <span aria-hidden="true">→</span></a>
+        <a href="#summary">Quick reference</a>
+      </div>
+    </div>
+    <div class="specimen screen-only" role="img" aria-label="Geez type specimen showing the word ሰላም">
+      <div class="specimen-head"><span>Type specimen</span><span lang="gez">ግእዝ</span></div>
+      <div class="specimen-word gz" lang="gez">ሰላም</div>
+      <div class="specimen-foot"><span>Geez</span><span class="gz" lang="gez">ሀ ለ ሐ መ ሠ ረ ሰ</span></div>
+    </div>
+    <div class="shot print-only"><img src="../store/screenshot-1.png" alt="GeezFonts in Google Docs"></div>
+  </header>
+
+  <div class="reader">
+    <nav class="contents" aria-labelledby="contents-title">
+      <h2 id="contents-title">In this guide</h2>
+      <button class="chapters-toggle screen-only" aria-controls="chapters" aria-expanded="true" hidden>In this guide <span aria-hidden="true">⌄</span></button>
+      <ol class="toc" id="chapters">
+        <li><a href="#overview">How GeezFonts works</a></li>
+        <li><a href="#install">Install GeezFonts</a></li>
+        <li><a href="#get-font">Find a Ge’ez font</a></li>
+        <li><a href="#add-font">Add your font</a></li>
+        <li><a href="#use-font">Use it in Google Docs</a></li>
+        <li><a href="#customize">Customize your setup</a></li>
+        <li><a href="#sharing">Share and print</a></li>
+        <li><a href="#troubleshooting">Troubleshooting</a></li>
+        <li><a href="#summary">Quick reference</a></li>
+      </ol>
+    </nav>
+    <article aria-label="Guide chapters">
+<section id="overview">
+    <h2><span class="num">1</span>How GeezFonts works</h2>
+    <p class="lead">Pair a Google font with a Ge’ez font on your computer. When you select the Google font in a document, GeezFonts displays the text in your chosen typeface.</p>
+
+    <div class="idea">
+      <div class="card"><div class="k">Selected in Google Docs</div><div class="v">Menbere</div><div class="k">Google placeholder</div></div>
+      <div class="arrow" aria-hidden="true">→</div>
+      <div class="card"><div class="k">Displayed on your computer</div><div class="v">Nyala</div><div class="k">Your Ge’ez typeface</div></div>
+    </div>
+
+    <p>The Google font serves as a <b>placeholder</b>, or stand-in. In this example you would choose Menbere each time you want to see Nyala.</p>
+    <ol class="steps">
+      <li><a href="#install">Install GeezFonts</a> in your browser.</li>
+      <li><a href="#add-font">Add your Ge’ez font</a> and note its placeholder.</li>
+      <li><a href="#use-font">Apply the placeholder</a> to your text in Google Docs.</li>
+    </ol>
+
+    <div class="box tip"><span class="h">What collaborators see</span>
+      The shared document keeps the Google placeholder. So do Google’s printouts and downloads. See <a href="#sharing">Share and print</a> to give someone the same view.</div>
+</section>
+
+<!-- ============ 2. INSTALL ============ -->
+<section id="install">
+  <h2><span class="num">2</span>Install GeezFonts in your browser</h2>
+  <p class="lead">You do this only once per browser. It takes about a minute and it's free.</p>
+
+  <p>GeezFonts works on computers (Windows, Mac, Linux), in these browsers:</p>
+  <table>
+    <tr><th>Your browser</th><th>Where to get GeezFonts</th></tr>
+    <tr><td>Google Chrome, Brave, Opera</td><td>The <b>Chrome Web Store</b></td></tr>
+    <tr><td>Microsoft Edge</td><td>The <b>Edge Add-ons</b> store</td></tr>
+    <tr><td>Mozilla Firefox</td><td>The <b>Firefox Add-ons</b> store</td></tr>
+  </table>
+
+  <ol class="steps">
+    <li><span class="t">Open your browser's store</span>Open the store from the table above. You can also type the store's name in Google.</li>
+    <li><span class="t">Search for “GeezFonts”</span>Type <b>GeezFonts</b> in the store's search box and open the result with the green <img src="../../icons/icon-16.png" alt="" style="vertical-align:-2pt"> icon.</li>
+    <li><span class="t">Click “Add to Chrome” (or “Get”, or “Add to Firefox”)</span>The button's name depends on your browser. Your browser then asks if you allow it: click <span class="btn">Add extension</span>.</li>
+    <li><span class="t">The GeezFonts settings page opens by itself</span>Keep it open: you'll use it in chapter 4.</li>
+    <li><span class="t">Pin the icon so you can find it easily</span>Click the puzzle-piece icon at the top right of your browser, then the pin icon next to GeezFonts. The green GeezFonts icon now stays in your toolbar.</li>
+  </ol>
+
+  <div class="box tip"><span class="h">Installing from the project folder?</span>
+    In a Chromium browser, open the extensions page, enable <b>Developer mode</b> and choose <b>Load unpacked</b>. Select the folder that contains <b>manifest.json</b>.
+    In Firefox, open <b>about:debugging#/runtime/this-firefox</b>, choose <b>Load Temporary Add-on</b> and select <b>manifest.json</b> again after each browser restart.</div>
+
+  <div class="box tip"><span class="h">Using Firefox?</span>
+    On the GeezFonts settings page, click <span class="btn">Allow access</span> once. Without it, Firefox doesn't let GeezFonts work in Google Docs.</div>
+
+  <p>To check it worked in Chrome, paste <code class="addr">chrome://extensions/?id=onlmkalnmgldhligpllnkaapambglaaa</code> in the address bar and press <kbd>Enter</kbd>. GeezFonts is listed and switched on.</p>
+</section>
+
+<!-- ============ 3. GET A FONT ============ -->
+<section id="get-font">
+  <h2><span class="num">3</span>Get a Ge'ez font</h2>
+  <p class="lead">GeezFonts doesn't come with fonts: it lets you use yours. You have two choices.</p>
+
+  <h3>Download a font</h3>
+  <p>Browse Ge’ez fonts such as Asmara, Keren and Massawa in the <a href="https://geez-fonts.vercel.app/">Geez Fonts collection</a>.</p>
+  <ol class="steps">
+    <li><span class="t">Open <a href="https://geez-fonts.vercel.app/">geez-fonts.vercel.app</a></span>Type the address in your browser's address bar.</li>
+    <li><span class="t">Choose a font</span>Type your own words in the sample box to see how each font looks.</li>
+    <li><span class="t">Click “Download font”</span>on the font you like. You get a file whose name ends in <b>.ttf</b>. It goes into your <b>Downloads</b> folder.</li>
+  </ol>
+  <div class="box tip">You can <a href="#upload-file">use the downloaded font file directly in GeezFonts</a>.</div>
+
+  <h3>Use a font you already have</h3>
+  <p>Your computer may already have one. Windows comes with <b>Nyala</b> and <b>Ebrima</b>. You may also have installed fonts like <b>Power Geez</b>, <b>Visual Geez</b> or <b>GF Zemen</b>. GeezFonts finds these by itself.</p>
+  <p>Or you may have a font file from a friend or a website, ending in <b>.ttf</b> or <b>.otf</b>. That works too.</p>
+
+  <div class="box warn"><span class="h">Which files work?</span>
+    <ul>
+      <li>✓ Files ending in <b>.ttf</b> or <b>.otf</b>.</li>
+      <li>✗ Files ending in .woff, .woff2 or .ttc. Look for the .ttf version of the same font.</li>
+      <li>✗ Fonts without Ge'ez letters (Arial, for example). GeezFonts tells you and doesn't add them.</li>
+      <li>A <b>.zip</b> file? Right-click it, choose <b>Extract All</b>, and use the .ttf file inside.</li>
+    </ul>
+  </div>
+
+  <div class="box tip"><span class="h">Typing in Ge'ez</span>To type Ge'ez letters you need a Ge'ez keyboard. On Windows: Settings ▸ Time &amp; language ▸ Language &amp; region ▸ <b>Add a language</b> ▸ Tigrinya or Amharic. On a Mac: System Settings ▸ Keyboard ▸ Text Input ▸ <b>Edit</b> ▸ <b>+</b>.</div>
+</section>
+
+<!-- ============ 4. ADD THE FONT ============ -->
+<section id="add-font">
+  <h2><span class="num">4</span>Add your font to GeezFonts</h2>
+  <p class="lead">Open the settings: click the green GeezFonts icon in your toolbar, then <span class="btn">⚙ Settings</span>.</p>
+
+  <figure><img src="../images/settings.png" alt="GeezFonts settings with the detected fonts, uploads and mapping rows" class="settings-image">
+    <figcaption>The GeezFonts settings page. From top to bottom: the on/off switch, the fonts found on your computer, your uploaded fonts, and the font mappings.</figcaption></figure>
+
+<h3>Way A: the font is installed on your computer</h3>
+  <ol class="steps">
+    <li><span class="t">Look at “Ge'ez fonts on this computer”</span>GeezFonts shows the Ge'ez fonts it found, each with <span class="gz">ሰላም</span> written in that font.</li>
+    <li><span class="t">Click your font</span>Look under <b>Font mappings</b> for the Google placeholder paired with it. If that field is empty, <a href="#customize">choose a placeholder</a> for this row.</li>
+  </ol>
+  <div class="box tip">Your font isn't in the list? In Chrome, Edge, Brave and Opera, click <span class="btn">Search all my fonts</span>. Your browser asks for permission: click <span class="btn">Allow</span>. Or use way B with the font file.</div>
+
+  <h3 id="upload-file" class="file-heading">Way B: you have the font as a file (.ttf or .otf)</h3>
+  <ol class="steps">
+    <li><span class="t">Click <span class="btn primary">⤒ Upload font</span></span>It's in the <b>Uploaded fonts</b> section.</li>
+    <li><span class="t">Choose your file</span>Open your <b>Downloads</b> folder (or wherever the file is), click the font file, then <span class="btn">Open</span>. To add several fonts at once, hold <kbd>Ctrl</kbd> while you click them. You can also drag the files onto the page.</li>
+    <li><span class="t">Note the placeholder name</span>The upload message names the Google font paired with yours. For example, if it lists <b>Menbere</b>, choose Menbere in your document. If all automatic placeholders are in use, <a href="#customize">choose one in Font mappings</a>.</li>
+  </ol>
+
+  <figure><img src="../images/upload.png" alt="A successful upload with its assigned Google placeholder">
+    <figcaption>After the upload: the font is listed with “✓ mapped”, and the green message names the stand-in font (here, Menbere).</figcaption></figure>
+
+  <p>The font stays in GeezFonts, even after you restart your computer. You don't install anything in Windows or on your Mac.</p>
+
+  <div class="box tip"><span class="h">Check it worked</span>
+    Further down, under <b>Font mappings</b>, a new line shows <b>Menbere → your font</b>, with a green label such as <b>✓ Uploaded · Ge'ez</b> or <b>✓ Installed · Ge'ez</b>. Green means ready. Everything saves by itself: there's no Save button.</div>
+</section>
+
+<!-- ============ 5. USE IN GOOGLE DOCS ============ -->
+<section id="use-font">
+  <h2><span class="num">5</span>Use your font in Google Docs</h2>
+  <p class="lead">The same steps work in Google Sheets and Google Slides. You add the stand-in font once per document.</p>
+
+  <ol class="steps">
+    <li><span class="t">Open your document in Google Docs</span>If it was already open, reload the page (press <kbd>F5</kbd>) so GeezFonts can start.</li>
+    <li><span class="t">Open the font list and click “More fonts”</span>Click the font name in the toolbar (it often says <i>Arial</i>), then <b>More fonts</b> at the top of the list.
+      <div class="mock">
+        <div class="bar"><span>↶ ↷</span><span>100%</span><span>Normal text ▾</span><span class="fontbox">Arial ▾</span><span><b>B</b> <i>I</i> <u>U</u></span></div>
+        <div class="menu"><div class="on">ᴬ More fonts</div><hr><div>Arial</div><div>Calibri</div><div>Times New Roman</div></div>
+      </div>
+    </li>
+    <li><span class="t">Search for the stand-in font and click it</span>Type the name from chapter 4 (for example <b>Menbere</b>) in the search box. Click the font so it's ticked ✓, then click <b>OK</b>.
+      <div class="mock">
+        <div class="dialog">
+          <div class="title">Fonts</div>
+          <div class="search">Menbere</div>
+          <div class="row sel"><span>Menbere</span><span>✓</span></div>
+          <span class="ok">OK</span>
+        </div>
+      </div>
+    </li>
+    <li><span class="t">Select your text and choose the stand-in font</span>Highlight the text you want to change. Open the font list again and choose the placeholder you just added. Your selection now appears in your Ge’ez font.</li>
+  </ol>
+
+  <div class="box tip">Type new text right after you choose the font, and it uses your font too. The next time you open this document, the stand-in font is already in your list.</div>
+</section>
+
+<!-- ============ 6. EVERYDAY USE ============ -->
+<section id="customize">
+  <h2><span class="num">6</span>Customize your setup</h2>
+  <p class="lead">Use the toolbar popup to switch fonts on or off. Open <b>Settings</b> to compare typefaces and change your mappings.</p>
+
+  <div class="two">
+    <figure><img src="../images/popup.png" alt="Toolbar popup with the master switch and a switch beside each mapping" class="popup-image">
+      <figcaption>The GeezFonts window</figcaption></figure>
+    <div>
+      <ul>
+        <li><b>Top switch</b>: turns GeezFonts on or off. When it's off, the icon shows <b>OFF</b> and you see the Google fonts again.</li>
+        <li><b>Switch next to each font</b>: turns just that font on or off.</li>
+        <li><span class="btn">⤒ Upload font</span>: add another font file.</li>
+        <li><span class="btn">⟳ Reload tabs</span>: refreshes your open Google documents if the font doesn't change.</li>
+        <li><span class="btn">⚙ Settings</span>: opens the settings page.</li>
+      </ul>
+      <p>Shortcut: press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> to turn GeezFonts on or off.</p>
+    </div>
+  </div>
+
+  <h3>Compare fonts with your own text</h3>
+  <p>Under <b>Font mappings</b>, paste a line from your document into <b>Preview text</b>. Move the <b>Size</b> slider to see how each mapped font draws the same letters. Use the font size control in Google Docs to resize the text in your document.</p>
+
+  <h3>Choose a different placeholder</h3>
+  <p>Find your font’s row under <b>Font mappings</b>. Choose an unused Google font on the left. If GeezFonts added your font with an empty placeholder, fill it in here. To pair another font yourself, click <b>+ Add mapping</b> and choose your local or uploaded font on the right.</p>
+  <p>For example, pair <b>Menbere</b> with <b>Nyala</b> for body text and <b>Hibur Mono</b> with <b>Ebrima</b> for headings. Changes save automatically. In your document, apply the Google font from the row you want.</p>
+
+  <h3>Changing or removing a font</h3>
+  <p>Next to each uploaded font: <span class="btn">Rename</span> changes its name, <span class="btn">Delete</span> removes it. Deleted something by mistake? Click <b>Undo</b> in the message at the bottom of the page.</p>
+
+  <h3>On another computer</h3>
+  <p>With browser sync enabled, your mappings follow your profile. To move them manually, click <b>Export</b> in Settings and <b>Import</b> the JSON file in the other browser. Imported rows replace existing rows with the same placeholder. Install or upload the matching font files on that computer too.</p>
+</section>
+
+<!-- ============ 7. BEFORE YOU SHARE ============ -->
+<section id="sharing">
+  <h2><span class="num">7</span>Share and print</h2>
+  <p class="lead">GeezFonts changes what <b>your</b> screen shows. It doesn't change the document itself.</p>
+
+  <table>
+    <tr><th>When you…</th><th>What others see</th></tr>
+    <tr><td>Share the document with someone</td><td>The stand-in font (for example Menbere), unless they also have GeezFonts with the same font.</td></tr>
+    <tr><td>Download it as PDF or Word (File ▸ Download)</td><td>The stand-in font.</td></tr>
+    <tr><td>Print it from Google Docs</td><td>The stand-in font.</td></tr>
+  </table>
+
+  <p>Choose a placeholder that supports Ge’ez so readers see the letters in a typeface designed for the script.</p>
+
+  <div class="box tip"><span class="h">Want everyone to see your exact font?</span>
+    <ul>
+      <li>Ask colleagues to install GeezFonts, add the same font, and pair it with the same Google placeholder.</li>
+      <li><b>A PDF with your exact font:</b> download the document as Word (File ▸ Download ▸ Microsoft Word), open it in Word on a computer where your font is <b>installed</b>, set the text to your font, and save as PDF from Word.</li>
+    </ul>
+  </div>
+
+  <div class="box tip"><span class="h">Your privacy</span>
+    GeezFonts stores uploaded font files in this browser. The settings page contacts Google Fonts for its font list and previews.</div>
+</section>
+
+<!-- ============ 8. PROBLEMS ============ -->
+<section id="troubleshooting">
+  <h2><span class="num">8</span>Troubleshooting</h2>
+  <p class="lead">If your font looks wrong, start with the on/off switches and the placeholder name.</p>
+
+  <table>
+    <tr><th>The problem</th><th>What to do</th></tr>
+    <tr><td>Nothing changes in my document</td><td>Click the GeezFonts icon. Turn on the top switch and the switch beside your mapping. Then click <span class="btn">⟳ Reload tabs</span>, or refresh the document.</td></tr>
+    <tr><td>My text still shows the Google font</td><td>Check the text really uses the stand-in font: click in the text and look at the font name in the toolbar. It must be exactly the name GeezFonts gave you (for example Menbere).</td></tr>
+    <tr><td>I can't find the stand-in in “More fonts”</td><td>Check the spelling. If Google Docs really doesn't have it, open the settings and choose another Ge'ez Google font on the left of that line.</td></tr>
+    <tr><td>A line in Font mappings shows an orange ⚠ label</td><td>Read the label. <b>Not found on this computer</b>: choose your font from the list on the right instead of typing it. <b>Not a Google font</b>: choose a font from the list on the left.</td></tr>
+    <tr><td>My font file is refused</td><td>Use the <b>.ttf</b> or <b>.otf</b> file (not .woff or .ttc). Unzip .zip files first. Fonts without Ge'ez letters can't be added. If the message says the file is damaged, download it again.</td></tr>
+    <tr><td>“Upload font” in the small window opens the settings page</td><td>That's normal. Choose your file on the settings page.</td></tr>
+    <tr><td>It works in Chrome but not in Firefox</td><td>Open the GeezFonts settings in Firefox and click <span class="btn">Allow access</span>.</td></tr>
+    <tr><td>“Search all my fonts” is missing</td><td>That button exists only in Chrome, Edge, Brave and Opera. In Firefox, upload the font file instead (chapter 4, way B).</td></tr>
+    <tr><td>My colleague sees a different font</td><td>Check that both browsers pair the same font with the same placeholder. See <a href="#sharing">Share and print</a> for export options.</td></tr>
+    <tr><td>It works on my computer, not on my other one</td><td>Install GeezFonts on the other computer too, and upload the font files there.</td></tr>
+  </table>
+</section>
+
+<!-- ============ 9. SUMMARY ============ -->
+<section id="summary">
+  <h2><span class="num">9</span>Quick reference</h2>
+  <p class="lead">Keep these steps handy when you set up a new font or start a document.</p>
+
+  <div class="cheat">
+    <h3>The first time</h3>
+    <ol class="steps">
+      <li><span class="t">Install GeezFonts</span>From your browser's store: search “GeezFonts”, click Add. Pin the icon.</li>
+      <li><span class="t">Get a Ge'ez font</span>Download a .ttf file from <a href="https://geez-fonts.vercel.app/"><b>geez-fonts.vercel.app</b></a>, or use one already on your computer.</li>
+      <li><span class="t">Add it to GeezFonts</span>GeezFonts icon ▸ <span class="btn">⚙ Settings</span>. Click your font, or <span class="btn primary">⤒ Upload font</span> and pick the file.</li>
+      <li><span class="t">Remember the stand-in name</span>Read the Google font name from your row under <b>Font mappings</b>.</li>
+    </ol>
+
+    <h3>In each Google document</h3>
+    <ol class="steps">
+      <li><span class="t">Font list ▸ More fonts</span>Search for your stand-in, select it, and click <b>OK</b>.</li>
+      <li><span class="t">Select your text and apply the stand-in</span>Your own font appears on your screen.</li>
+    </ol>
+
+    <h3>Remember</h3>
+    <ul>
+      <li>Only <b>you</b> see your font. Others, PDF downloads and printouts show the stand-in.</li>
+      <li>Not working? Check the switch is on, then <span class="btn">⟳ Reload tabs</span>.</li>
+      <li>On or off quickly: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>.</li>
+    </ul>
+
+    <h3>Useful links</h3>
+    <ul>
+      <li>Free Ge’ez fonts to download: <a href="https://geez-fonts.vercel.app/"><b>https://geez-fonts.vercel.app/</b></a></li>
+      <li>GeezFonts details in Chrome (copy into the address bar):<br><code class="addr">chrome://extensions/?id=onlmkalnmgldhligpllnkaapambglaaa</code></li>
+    </ul>
+  </div>
+</section>
+
+    </article>
+  </div>
+  <footer class="end screen-only"><span>GeezFonts user guide</span><a href="#top">Back to top ↑</a></footer>
+</main>
+</body>
+</html>

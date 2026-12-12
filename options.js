@@ -298,7 +298,7 @@ function renderChips() {
     b.title = `Use ${f.name}`;
     const s = document.createElement('span');
     s.className = 'chip-sample';
-    s.textContent = 'ሰላም ግዕዝ';
+    s.textContent = 'ሰላም ግእዝ';
     s.style.fontFamily = fontStack(f.name);
     const n = document.createElement('span');
     n.className = 'chip-name';

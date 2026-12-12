@@ -16,7 +16,7 @@ export const KNOWN_GEEZ_FONTS = [
   'Code2000', 'FreeSerif',
 ];
 
-const GEEZ_NAME = /ge['’]?ez|tigrin|tigre|amhar|nyala|ebrima|kefa|menbere|zemen|jiret|washra|wookianos|yebse|hiwua|fantuwua|shiromeda|zebidar|ግዕዝ|ትግርኛ|አማርኛ/i;
+const GEEZ_NAME = /ge['’]?ez|tigrin|tigre|amhar|nyala|ebrima|kefa|menbere|zemen|jiret|washra|wookianos|yebse|hiwua|fantuwua|shiromeda|zebidar|ግእዝ|ትግርኛ|አማርኛ/i;
 
 /** Does the font's name suggest a Ge'ez font? */
 export const looksGeez = (name) => GEEZ_NAME.test(name);
